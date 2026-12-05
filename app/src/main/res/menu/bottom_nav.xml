@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/nav_today" android:icon="@drawable/ic_today" android:title="@string/tab_today" />
+    <item android:id="@+id/nav_calendar" android:icon="@drawable/ic_calendar" android:title="@string/tab_calendar" />
+    <item android:id="@+id/nav_history" android:icon="@drawable/ic_history" android:title="@string/tab_history" />
+</menu>

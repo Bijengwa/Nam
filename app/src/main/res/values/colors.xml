@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="berry_dark">#FF7A0F35</color>
+    <color name="berry">#FFB3194D</color>
+    <color name="bg">#FFFFFFFF</color>
+    <color name="card">#FFFDF3F6</color>
+    <color name="line">#FFF0D6DF</color>
+    <color name="ink">#FF2A1520</color>
+    <color name="mute">#FF7A5D6A</color>
+    <color name="blush">#FFFBE1E9</color>
+    <color name="lav">#FFE7E1FB</color>
+    <color name="lav_ink">#FF5A47B8</color>
+</resources>
