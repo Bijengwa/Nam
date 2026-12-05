@@ -13,18 +13,22 @@ public class ReminderReceiver extends BroadcastReceiver {
             Reminders.schedule(c);
             return;
         }
-        AppData d = Store.data(c);
         int t = CycleLogic.today();
-        if (Reminders.ACTION_LOG.equals(a)) {
-            // Only nudge when nothing was logged today.
-            if (Store.flag(c, Reminders.K_LOG) && d.encOn(t).isEmpty() && !d.logs.containsKey(t)) Notify.show(c, Notify.LOG);
-        } else if (Reminders.ACTION_CHECK.equals(a)) {
-            CycleLogic.Result r = CycleLogic.calc(d, t);
-            if (Store.flag(c, Reminders.K_WINDOW) && CycleLogic.inFertileWindow(r, t) && !CycleLogic.inFertileWindow(r, t - 1)) {
-                Notify.show(c, Notify.WINDOW);
-            }
-            if (Store.flag(c, Reminders.K_PERIOD) && r.hasData() && !r.inPeriod && r.next == t) {
-                Notify.show(c, Notify.PERIOD);
+        // each partner's own events and switches; the text is always the same discreet line
+        for (Cloud.Partner p : Cloud.spaces(c)) {
+            String sp = p.coupleId;
+            AppData d = Store.dataOf(c, sp);
+            if (Reminders.ACTION_LOG.equals(a)) {
+                // Only nudge when nothing was logged today.
+                if (Reminders.on(c, Reminders.K_LOG, sp) && d.encOn(t).isEmpty() && !d.logs.containsKey(t)) Notify.show(c, Notify.LOG);
+            } else if (Reminders.ACTION_CHECK.equals(a)) {
+                CycleLogic.Result r = CycleLogic.calc(d, t);
+                if (Reminders.on(c, Reminders.K_WINDOW, sp) && CycleLogic.inFertileWindow(r, t) && !CycleLogic.inFertileWindow(r, t - 1)) {
+                    Notify.show(c, Notify.WINDOW);
+                }
+                if (Reminders.on(c, Reminders.K_PERIOD, sp) && r.hasData() && !r.inPeriod && r.next == t) {
+                    Notify.show(c, Notify.PERIOD);
+                }
             }
         }
     }

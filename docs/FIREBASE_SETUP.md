@@ -60,6 +60,15 @@ account, the app needs a free Firebase project. You do this once, on your PC. It
 
 Both phones now show **Linked**.
 
+**More than one partner (your phone only):** in **Account and sharing** tap **Add a partner** to get a new
+code for each one. Every partner has her own private space: she sees only her own data and what you share
+with her, never that anyone else exists. With two or more partners a small name button appears under the
+title on Today, Calendar and History: tap it to choose whose cycle and log you are looking at. Periods,
+predictions, habits, Intimacy entries, reminder switches and exports all follow that choice; **Export
+everything** asks for one partner or all (one folder each). Tap a partner to **Unlink**: everything shared
+with her is deleted from the cloud and from both phones (her own periods and day logs stay on her phone).
+The data that was on your phone before you linked goes to the first partner who links.
+
 ## Good to know
 
 - Each phone keeps its own secret word. The word is never uploaded.

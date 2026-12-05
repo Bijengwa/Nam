@@ -18,10 +18,22 @@ public final class Reminders {
 
     private Reminders() {}
 
+    /** The switch of one reminder for one space (each partner has her own switches). */
+    public static String key(String base, String space) {
+        return Store.LOCAL.equals(space) ? base : base + "@" + space;
+    }
+
+    public static boolean on(Context c, String base, String space) { return Store.flag(c, key(base, space)); }
+
     /** Set the alarms to match the switches. Safe to call as often as you like. */
     public static void schedule(Context c) {
-        set(c, ACTION_LOG, 1, 21, Store.flag(c, K_LOG));
-        set(c, ACTION_CHECK, 2, 9, Store.flag(c, K_WINDOW) || Store.flag(c, K_PERIOD));
+        boolean log = false, check = false;
+        for (Cloud.Partner p : Cloud.spaces(c)) {
+            log |= on(c, K_LOG, p.coupleId);
+            check |= on(c, K_WINDOW, p.coupleId) || on(c, K_PERIOD, p.coupleId);
+        }
+        set(c, ACTION_LOG, 1, 21, log);
+        set(c, ACTION_CHECK, 2, 9, check);
     }
 
     private static void set(Context c, String action, int code, int hour, boolean on) {

@@ -86,6 +86,12 @@ public final class Sync {
         List<ListenerRegistration> regs = listening.remove(cid);
         if (regs != null) for (ListenerRegistration r : regs) r.remove();
         starting.remove(cid);
+        if (Cloud.isHer(c) && Store.hasSpace(c, cid)) {
+            // her own periods and day logs stay on her phone; the Intimacy entries go with the pairing
+            AppData mine = Store.dataOf(c, cid), keep = SyncModel.merge(Store.dataOf(c, Store.LOCAL), mine);
+            keep.enc.clear();
+            Store.putLocal(c, Store.LOCAL, keep);
+        }
         Store.dropSpace(c, cid);
         prefs(c).edit().remove("sent_" + cid).remove("joined_" + cid).apply();
     }
@@ -132,6 +138,10 @@ public final class Sync {
                     SharedPreferences.Editor ed = prefs(c).edit().putBoolean("joined_" + cid, true);
                     if (takeLocal) {
                         ed.putBoolean("local_moved", true);
+                        // the reminder switches set before linking now belong to this partner
+                        for (String k : new String[]{Reminders.K_LOG, Reminders.K_WINDOW, Reminders.K_PERIOD}) {
+                            if (Store.flag(c, k)) Store.setFlag(c, Reminders.key(k, cid), true);
+                        }
                         Store.putLocal(c, Store.LOCAL, new AppData()); // it now lives in the shared space
                     }
                     ed.apply();

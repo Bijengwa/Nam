@@ -155,27 +155,51 @@ public class AccountActivity extends AppCompatActivity {
     }
 
     private void hisSide(LinearLayout col, List<Cloud.Partner> ps) {
-        col.addView(Ui.header(this, "Partner"));
+        col.addView(Ui.header(this, "Partners"));
         LinearLayout g = Ui.group(this);
         for (Cloud.Partner p : ps) Ui.add(g, partnerRow(p));
-        if (ps.isEmpty()) {
-            LinearLayout add = Ui.actionRow(this, busy ? "Please wait…" : "Invite your partner", R.color.berry);
-            Ui.tappable(add, v -> {
-                if (busy) return;
-                start();
-                Cloud.invite(this, (code, err) -> { finished(err); if (code != null) showCode(code); });
-            });
-            Ui.add(g, add);
-        }
+        LinearLayout add = Ui.actionRow(this, busy ? "Please wait…" : ps.isEmpty() ? "Invite your partner" : "Add a partner", R.color.berry);
+        Ui.tappable(add, v -> {
+            if (busy) return;
+            start();
+            Cloud.invite(this, (code, err) -> { finished(err); if (code != null) showCode(code); });
+        });
+        Ui.add(g, add);
         col.addView(g);
-        col.addView(Ui.footer(this, "You get a code. She signs in on her phone and types it once. The code works for 7 days and only once."));
+        col.addView(Ui.footer(this, "Each partner gets her own code and her own private space. She sees only what you share "
+                + "with her, never anyone else. The code works for 7 days and only once. Tap a partner to unlink."));
     }
 
     private View partnerRow(Cloud.Partner p) {
-        if (p.linked) return Ui.row(this, p.name.isEmpty() ? "Partner" : p.name, "Linked", false);
-        LinearLayout r = Ui.row(this, "Waiting for her", Cloud.pretty(p.code), true);
-        Ui.tappable(r, v -> showCode(p.code));
+        LinearLayout r = p.linked ? Ui.row(this, Cloud.label(p), "Linked", true)
+                : Ui.row(this, "Waiting for her", Cloud.pretty(p.code), true);
+        Ui.tappable(r, v -> partnerMenu(p));
         return r;
+    }
+
+    private void partnerMenu(Cloud.Partner p) {
+        String[] items = p.linked ? new String[]{"Unlink"} : new String[]{"Show the code", "Cancel this invite"};
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(p.linked ? Cloud.label(p) : "Waiting for her")
+                .setItems(items, (d, i) -> {
+                    if (!p.linked && i == 0) { showCode(p.code); return; }
+                    confirmUnlink(p);
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void confirmUnlink(Cloud.Partner p) {
+        if (!p.linked) { start(); Cloud.unlink(this, p, this::finished); return; }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Unlink " + Cloud.label(p) + "?")
+                .setMessage(Cloud.isHer(this)
+                        ? "Everything you shared is deleted from the cloud and from his phone. Your own periods and day logs stay on this phone. This cannot be undone."
+                        : "Everything you shared with " + Cloud.label(p) + " is deleted from the cloud and from both phones. "
+                                + "Export it first (History › Export) if you want a copy. This cannot be undone.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Unlink", (d, x) -> { start(); Cloud.unlink(this, p, this::finished); })
+                .show();
     }
 
     private void herSide(LinearLayout col, List<Cloud.Partner> ps) {
@@ -184,7 +208,7 @@ public class AccountActivity extends AppCompatActivity {
             LinearLayout g = Ui.group(this);
             for (Cloud.Partner p : ps) Ui.add(g, partnerRow(p));
             col.addView(g);
-            col.addView(Ui.footer(this, "Your phones are linked. You both see what you share."));
+            col.addView(Ui.footer(this, "Your phones are linked. You both see what you share. Tap to unlink."));
             return;
         }
         LinearLayout g = Ui.group(this);

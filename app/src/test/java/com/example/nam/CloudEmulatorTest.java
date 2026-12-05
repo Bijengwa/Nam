@@ -160,9 +160,43 @@ public class CloudEmulatorTest {
         Store.save(c);
         assertEquals(1, eventually(cid, "intimacy", 1));
 
-        // a third person cannot read the space
+        // a second partner: her own code and her own private space
+        AtomicReference<String> code2 = new AtomicReference<>();
+        Cloud.invite(c, (v, e) -> code2.set(v == null ? "" : v));
+        waitFor(() -> code2.get() != null, "second invite");
         switchPhone();
-        assertNull(await(d -> Cloud.signUp(c, "x" + run + "@test.dev", "secret3", "X", Cloud.HER, d), "x sign up"));
-        assertEquals(-1, countOnServer(cid, "days"));
+        assertNull(await(d -> Cloud.signUp(c, "two" + run + "@test.dev", "secret3", "B", Cloud.HER, d), "second sign up"));
+        assertNull(await(d -> Cloud.join(c, code2.get(), d), "second join"));
+        Cloud.watch(c);
+        waitFor(() -> !Cloud.partners(c).isEmpty() && Cloud.partners(c).get(0).linked, "second linked");
+        String cid2 = Cloud.partners(c).get(0).coupleId;
+        settle(1000);
+        assertEquals(1, Cloud.partners(c).size());      // she sees only her pairing with him
+        assertEquals("D", Cloud.partners(c).get(0).name);
+        assertEquals(-1, countOnServer(cid, "days"));   // and cannot read the first partner's space
+        assertEquals("This phone is already linked.", await(d -> Cloud.join(c, "ABCDEFGH", d), "second code on her phone"));
+
+        // back on his phone: two partners to switch between, each with her own data
+        switchPhone();
+        assertNull(await(d -> Cloud.signIn(c, "him" + run + "@test.dev", "secret1", d), "him again"));
+        Cloud.watch(c);
+        waitFor(() -> Cloud.spaces(c).size() == 2 && Store.hasSpace(c, cid) && Store.hasSpace(c, cid2), "two spaces");
+        waitFor(() -> Store.dataOf(c, cid).days.size() == 9, "first partner data");
+        assertEquals(0, Store.dataOf(c, cid2).days.size());
+        Store.setSpace(c, cid2);
+        Store.data(c).enc.add(new Encounter(CycleLogic.dayOf(2026, 11, 3), 21 * 60, Encounter.PROT_YES, null));
+        Store.save(c);
+        assertEquals(1, eventually(cid2, "intimacy", 1));
+        assertEquals(1, eventually(cid, "intimacy", 1)); // the first space is untouched
+
+        // unlink the second partner: her space and everything in it is gone
+        Cloud.Partner second = null;
+        for (Cloud.Partner p : Cloud.partners(c)) if (p.coupleId.equals(cid2)) second = p;
+        Cloud.Partner s2 = second;
+        assertNull(await(d -> Cloud.unlink(c, s2, d), "unlink"));
+        waitFor(() -> Cloud.spaces(c).size() == 1, "one partner left");
+        assertEquals(cid, Store.space(c));
+        assertFalse(Store.hasSpace(c, cid2));
+        assertEquals(-1, countOnServer(cid2, "intimacy"));
     }
 }

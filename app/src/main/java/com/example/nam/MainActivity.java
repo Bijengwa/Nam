@@ -89,7 +89,7 @@ public class MainActivity extends AppCompatActivity {
                 pendingFlag = null;
                 if (key == null) return;
                 if (ok) {
-                    Store.setFlag(this, key, true);
+                    Store.setFlag(this, Reminders.key(key, Store.space(this)), true);
                     Reminders.schedule(this);
                 } else {
                     Toast.makeText(this, "Notifications are blocked. Allow them for this app in the phone settings.", Toast.LENGTH_LONG).show();
@@ -193,6 +193,7 @@ public class MainActivity extends AppCompatActivity {
     private void todayTab(LinearLayout col, CycleLogic.Result r, int t) {
         col.addView(Ui.eyebrow(this, CycleLogic.longDay(t)));
         col.addView(Ui.largeTitle(this, "Her cycle"));
+        partnerSwitch(col);
         LinearLayout card = Ui.card(this);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(dp(Ui.SIDE), dp(Ui.GAP * 3), dp(Ui.SIDE), dp(Ui.SIDE));
@@ -300,6 +301,7 @@ public class MainActivity extends AppCompatActivity {
     private void calendarTab(LinearLayout col, CycleLogic.Result r, int t) {
         col.addView(Ui.eyebrow(this, CycleLogic.monthTitle(t).equals(CycleLogic.monthTitle(monthFirst)) ? "This month" : "Calendar"));
         col.addView(Ui.largeTitle(this, CycleLogic.monthTitle(monthFirst)));
+        partnerSwitch(col);
         LinearLayout card = Ui.card(this);
         card.setPadding(dp(Ui.GAP), dp(Ui.GAP), dp(Ui.GAP), dp(Ui.SIDE));
         col.addView(card);
@@ -711,6 +713,7 @@ public class MainActivity extends AppCompatActivity {
     private void historyTab(LinearLayout col, CycleLogic.Result r, int t) {
         col.addView(Ui.eyebrow(this, "Everything logged"));
         col.addView(Ui.largeTitle(this, "History"));
+        partnerSwitch(col);
 
         // ----- periods
         col.addView(Ui.header(this, "Periods"));
@@ -798,7 +801,9 @@ public class MainActivity extends AppCompatActivity {
         // ----- account and sharing
         col.addView(Ui.header(this, "Account"));
         LinearLayout ag = Ui.group(this);
-        String acc = !Cloud.available(this) ? "Off" : Cloud.signedIn(this) ? (Cloud.partners(this).isEmpty() ? "Not linked" : "Linked") : "Sign in";
+        int linked = Cloud.spaces(this).size();
+        String acc = !Cloud.available(this) ? "Off" : !Cloud.signedIn(this) ? "Sign in"
+                : Store.LOCAL.equals(Cloud.spaces(this).get(0).coupleId) ? "Not linked" : linked > 1 ? linked + " partners" : "Linked";
         LinearLayout account = Ui.row(this, "Account and sharing", acc, true);
         Ui.tappable(account, v -> startActivity(new Intent(this, AccountActivity.class)));
         Ui.add(ag, account);
@@ -883,7 +888,7 @@ public class MainActivity extends AppCompatActivity {
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         MaterialSwitch sw = new MaterialSwitch(this);
         sw.setShowText(false);
-        sw.setChecked(Store.flag(this, key));
+        sw.setChecked(Reminders.on(this, key, Store.space(this)));
         sw.setContentDescription(label);
         sw.setOnCheckedChangeListener((b, on) -> {
             if (!b.isPressed()) return;
@@ -899,7 +904,7 @@ public class MainActivity extends AppCompatActivity {
                 b.setChecked(false);
                 return;
             }
-            Store.setFlag(this, key, on);
+            Store.setFlag(this, Reminders.key(key, Store.space(this)), on);
             Reminders.schedule(this);
         });
         row.addView(sw);
@@ -908,6 +913,24 @@ public class MainActivity extends AppCompatActivity {
 
     /** Export asks first: the files are plain text and are not locked by the secret word. */
     private void confirmExport(boolean everything) {
+        List<Cloud.Partner> spaces = Cloud.spaces(this);
+        if (everything && spaces.size() > 1) {
+            String cur = currentLabel();
+            dialog().setTitle("Export whose data?")
+                    .setItems(new String[]{cur + " only", "All partners (one folder each)"}, (d, i) -> confirmExport(true, i == 1))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return;
+        }
+        confirmExport(everything, false);
+    }
+
+    private String currentLabel() {
+        for (Cloud.Partner p : Cloud.spaces(this)) if (p.coupleId.equals(Store.space(this))) return Cloud.label(p);
+        return "This phone";
+    }
+
+    private void confirmExport(boolean everything, boolean allPartners) {
         dialog()
                 .setTitle("Export data")
                 .setMessage(everything
@@ -916,14 +939,22 @@ public class MainActivity extends AppCompatActivity {
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Choose where to save", (d, x) -> {
                     int t = CycleLogic.today();
+                    List<Cloud.Partner> spaces = Cloud.spaces(this);
+                    // with several partners the file name says whose data it is
+                    String who = spaces.size() > 1 ? "_" + ExportCsv.folder(allPartners ? "all" : currentLabel()) : "";
                     try {
                         String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.ENGLISH).format(new java.util.Date());
-                        if (everything) {
+                        if (everything && allPartners) {
+                            java.util.Map<String, AppData> all = new java.util.LinkedHashMap<>();
+                            for (Cloud.Partner p : spaces) all.put(Cloud.label(p), Store.dataOf(this, p.coupleId));
+                            exportBytes = ExportCsv.zipAll(all, t);
+                            saveZip.launch("nam_export" + who + "_" + stamp + ".zip");
+                        } else if (everything) {
                             exportBytes = ExportCsv.zip(data, t);
-                            saveZip.launch("nam_export_" + stamp + ".zip");
+                            saveZip.launch("nam_export" + who + "_" + stamp + ".zip");
                         } else {
                             exportBytes = ExportCsv.bytes(ExportCsv.intimacy(data, t));
-                            saveCsv.launch("nam_intimacy_" + stamp + ".csv");
+                            saveCsv.launch("nam_intimacy" + who + "_" + stamp + ".csv");
                         }
                     } catch (IOException e) {
                         Toast.makeText(this, "Could not prepare the export.", Toast.LENGTH_LONG).show();
@@ -999,6 +1030,48 @@ public class MainActivity extends AppCompatActivity {
         row.addView(n, new LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT));
         row.addView(plus, new LinearLayout.LayoutParams(dp(Ui.ROW_MIN), dp(Ui.ROW_MIN - 8)));
         return row;
+    }
+
+    // =================== partners ===================
+    /**
+     * With more than one partner he chooses whose cycle and log he is looking at. Everything on the
+     * screens (periods, predictions, habits, Intimacy entries, reminders, export) follows the choice.
+     */
+    private void partnerSwitch(LinearLayout col) {
+        List<Cloud.Partner> spaces = Cloud.spaces(this);
+        if (spaces.size() < 2) return;
+        String now = Store.space(this);
+        Cloud.Partner cur = spaces.get(0);
+        for (Cloud.Partner p : spaces) if (p.coupleId.equals(now)) cur = p;
+        MaterialButton b = Ui.tonal(this, Cloud.label(cur) + "  ⌄");
+        b.setMinHeight(dp(36));
+        b.setTextSize(15);
+        b.setCornerRadius(dp(18));
+        b.setPadding(dp(Ui.SIDE), 0, dp(Ui.SIDE), 0);
+        b.setContentDescription("Showing " + Cloud.label(cur) + ". Tap to choose another partner.");
+        b.setOnClickListener(v -> choosePartner(spaces));
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.addView(b, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
+        col.addView(wrap, lp(Ui.SIDE, 0, Ui.SIDE, Ui.GAP));
+    }
+
+    private void choosePartner(List<Cloud.Partner> spaces) {
+        String[] names = new String[spaces.size()];
+        int at = 0;
+        for (int i = 0; i < names.length; i++) {
+            names[i] = Cloud.label(spaces.get(i));
+            if (spaces.get(i).coupleId.equals(Store.space(this))) at = i;
+        }
+        dialog().setTitle("Show")
+                .setSingleChoiceItems(names, at, (d, i) -> {
+                    d.dismiss();
+                    Store.setSpace(this, spaces.get(i).coupleId);
+                    data = Store.data(this);
+                    selected = AppData.NONE;
+                    render();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     // =================== small helpers ===================

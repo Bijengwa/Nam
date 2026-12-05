@@ -44,4 +44,21 @@ public class ExportCsvTest {
         String csv = ExportCsv.habits(d, S + 1).replace("\uFEFF", "");
         assertTrue(csv, csv.contains("2026-01-01,no,,Calm,Cramps; Tired,7–8 h,,,"));
     }
+
+    @Test
+    public void zipAllHasOneFolderPerPartner() throws Exception {
+        java.util.Map<String, AppData> m = new java.util.LinkedHashMap<>();
+        m.put("Amina", new AppData());
+        m.put("Neema / N", new AppData());
+        m.put("Amina ", new AppData());
+        byte[] z = ExportCsv.zipAll(m, CycleLogic.dayOf(2026, 11, 5));
+        java.util.List<String> names = new java.util.ArrayList<>();
+        try (java.util.zip.ZipInputStream in = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(z))) {
+            for (java.util.zip.ZipEntry e; (e = in.getNextEntry()) != null; ) names.add(e.getName());
+        }
+        org.junit.Assert.assertEquals(12, names.size());
+        org.junit.Assert.assertTrue(names.contains("Amina/periods.csv"));
+        org.junit.Assert.assertTrue(names.contains("Neema_N/intimacy.csv"));
+        org.junit.Assert.assertTrue(names.contains("Amina_2/habits.csv"));
+    }
 }

@@ -211,6 +211,66 @@ public final class Cloud {
         return p;
     }
 
+    /** The data spaces on this phone: one per linked partner, or the phone-only space when there is none. */
+    public static List<Partner> spaces(Context c) {
+        List<Partner> out = new ArrayList<>();
+        if (signedIn(c)) for (Partner p : partners(c)) if (p.linked) out.add(p);
+        if (out.isEmpty()) {
+            Partner local = new Partner();
+            local.coupleId = Store.LOCAL;
+            local.name = "";
+            local.code = "";
+            out.add(local);
+        }
+        return out;
+    }
+
+    /** Name to show for a space ("Partner" when she has not given one). */
+    public static String label(Partner p) {
+        return Store.LOCAL.equals(p.coupleId) ? "This phone" : p.name == null || p.name.isEmpty() ? "Partner" : p.name;
+    }
+
+    /**
+     * End a pairing: everything shared in it is deleted from the cloud (and so from both phones),
+     * then the space itself. A pairing that is still waiting just loses its code.
+     */
+    public static void unlink(Context c, Partner p, Done done) {
+        Context app = c.getApplicationContext();
+        FirebaseFirestore db = db();
+        DocumentReference couple = db.collection("couples").document(p.coupleId);
+        if (!p.linked) {
+            WriteBatch b = db.batch();
+            if (p.code != null && !p.code.isEmpty()) b.delete(db.collection("invites").document(p.code));
+            b.delete(couple);
+            b.commit().addOnSuccessListener(x -> { Sync.forget(app, p.coupleId); done.done(null); })
+                    .addOnFailureListener(e -> done.done(message(e)));
+            return;
+        }
+        List<com.google.android.gms.tasks.Task<com.google.firebase.firestore.QuerySnapshot>> gets = new ArrayList<>();
+        for (String coll : new String[]{"cycle", "days", "intimacy"}) gets.add(couple.collection(coll).get(com.google.firebase.firestore.Source.SERVER));
+        com.google.android.gms.tasks.Tasks.whenAllSuccess(gets)
+                .continueWithTask(t -> {
+                    List<com.google.android.gms.tasks.Task<Void>> commits = new ArrayList<>();
+                    WriteBatch b = db.batch();
+                    int n = 0;
+                    for (Object o : t.getResult()) {
+                        for (DocumentSnapshot d : ((com.google.firebase.firestore.QuerySnapshot) o).getDocuments()) {
+                            if (n == 450) { commits.add(b.commit()); b = db.batch(); n = 0; }
+                            b.delete(d.getReference());
+                            n++;
+                        }
+                    }
+                    commits.add(b.commit());
+                    return com.google.android.gms.tasks.Tasks.whenAll(commits);
+                })
+                .continueWithTask(t -> {
+                    if (!t.isSuccessful()) throw t.getException();
+                    return couple.delete();
+                })
+                .addOnSuccessListener(x -> { Sync.forget(app, p.coupleId); done.done(null); })
+                .addOnFailureListener(e -> done.done(message(e)));
+    }
+
     /** He makes a new private space and gets the code she types on her phone to join it. */
     public static void invite(Context c, Got<String> done) {
         tryInvite(c, done, 3);
@@ -254,6 +314,7 @@ public final class Cloud {
         if (uid == null) { done.done("Sign in first."); return; }
         String code = rawCode.trim().toUpperCase(java.util.Locale.ROOT).replace(" ", "").replace("-", "");
         if (code.isEmpty()) { done.done("Type the code."); return; }
+        if (isHer(c) && !partners(c).isEmpty()) { done.done("This phone is already linked."); return; }
         FirebaseFirestore db = db();
         db.collection("invites").document(code).get()
                 .addOnSuccessListener(inv -> {

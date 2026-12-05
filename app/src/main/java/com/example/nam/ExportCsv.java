@@ -31,6 +31,30 @@ public final class ExportCsv {
         return out.toByteArray();
     }
 
+    /** One zip with a folder per partner (name -> data), each with the same four files. */
+    public static byte[] zipAll(java.util.Map<String, AppData> spaces, int today) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        java.util.Set<String> used = new java.util.HashSet<>();
+        try (ZipOutputStream z = new ZipOutputStream(out)) {
+            for (java.util.Map.Entry<String, AppData> e : spaces.entrySet()) {
+                String dir = folder(e.getKey());
+                for (int i = 2; !used.add(dir); i++) dir = folder(e.getKey()) + "_" + i;
+                AppData d = e.getValue();
+                put(z, dir + "/summary.csv", summary(d, today));
+                put(z, dir + "/periods.csv", periods(d, today));
+                put(z, dir + "/intimacy.csv", intimacy(d, today));
+                put(z, dir + "/habits.csv", habits(d, today));
+            }
+        }
+        return out.toByteArray();
+    }
+
+    /** A safe folder or file name part. */
+    public static String folder(String name) {
+        String f = name == null ? "" : name.trim().replaceAll("[^\\p{L}\\p{N}._-]+", "_");
+        return f.isEmpty() ? "partner" : f;
+    }
+
     private static void put(ZipOutputStream z, String name, String text) throws IOException {
         z.putNextEntry(new ZipEntry(name));
         z.write(text.getBytes(StandardCharsets.UTF_8));
