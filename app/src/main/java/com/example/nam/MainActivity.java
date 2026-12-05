@@ -192,7 +192,7 @@ public class MainActivity extends AppCompatActivity {
     // =================== Today ===================
     private void todayTab(LinearLayout col, CycleLogic.Result r, int t) {
         col.addView(Ui.eyebrow(this, CycleLogic.longDay(t)));
-        col.addView(Ui.largeTitle(this, "Her cycle"));
+        col.addView(Ui.largeTitle(this, w("Her cycle")));
         partnerSwitch(col);
         LinearLayout card = Ui.card(this);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -202,15 +202,15 @@ public class MainActivity extends AppCompatActivity {
         String top, big, sub, status;
         boolean warn = false;
         if (!r.hasData()) {
-            top = "Welcome"; big = "Start"; sub = "Mark her period";
-            status = "Press \"Her period started\" when it begins. Add past periods on the Calendar tab.";
+            top = "Welcome"; big = "Start"; sub = w("Mark her period");
+            status = w("Press \"Her period started\" when it begins. Add past periods on the Calendar tab.");
         } else if (r.inPeriod) {
             CycleLogic.Period p = r.periods.get(r.periods.size() - 1);
             top = "Period"; big = "Day " + (t - p.start + 1); sub = "Cycle day " + r.cycleDay;
-            status = data.open != AppData.NONE ? "Her period is on. Press \"Her period ended\" when it stops." : "Today is marked as a period day.";
+            status = data.open != AppData.NONE ? w("Her period is on. Press \"Her period ended\" when it stops.") : "Today is marked as a period day.";
         } else if (r.late > 0) {
             top = "Cycle day"; big = String.valueOf(r.cycleDay); sub = r.late + (r.late == 1 ? " day late" : " days late");
-            status = "Her period was expected on " + CycleLogic.nice(r.next) + ". Cycles often move by a few days.";
+            status = w("Her period was expected on ") + CycleLogic.nice(r.next) + ". Cycles often move by a few days.";
             warn = true;
         } else {
             int n = r.next - t;
@@ -234,7 +234,7 @@ public class MainActivity extends AppCompatActivity {
         TextView st = center(Ui.text(this, status, 15, warn ? R.color.berry : R.color.mute, Ui.REGULAR));
         card.addView(st, lp(Ui.GAP, Ui.GAP * 2, Ui.GAP, Ui.GAP * 2));
 
-        MaterialButton main = Ui.filled(this, data.open != AppData.NONE ? "Her period ended" : "Her period started");
+        MaterialButton main = Ui.filled(this, data.open != AppData.NONE ? w("Her period ended") : w("Her period started"));
         main.setOnClickListener(v -> {
             String err = CycleLogic.startOrEnd(data, pickDay, CycleLogic.today());
             if (err != null) { flash = err; render(); return; }
@@ -255,17 +255,17 @@ public class MainActivity extends AppCompatActivity {
             flash = null;
         }
 
-        col.addView(Ui.header(this, "Her day"));
+        col.addView(Ui.header(this, w("Her day")));
         LinearLayout g = Ui.group(this);
         DayLog todayLog = data.logs.get(t);
-        LinearLayout logRow = Ui.row(this, "Log how she feels", todayLog == null ? null : "Logged", true);
+        LinearLayout logRow = Ui.row(this, w("Log how she feels"), todayLog == null ? null : "Logged", true);
         Ui.tappable(logRow, v -> openDay(CycleLogic.today()));
         Ui.add(g, logRow);
         col.addView(g);
 
         intimacyToday(col, r, t);
 
-        col.addView(Ui.header(this, "Her numbers"));
+        col.addView(Ui.header(this, w("Her numbers")));
         String[][] items = {
                 {r.avgCycle + " days", "Average cycle" + (r.cycles.isEmpty() ? " (default)" : "")},
                 {r.avgPeriod + " days", "Average period" + (r.doneCount == 0 ? " (default)" : "")},
@@ -277,9 +277,9 @@ public class MainActivity extends AppCompatActivity {
             row.addView(stat(items[i + 1]), weight(Ui.GAP / 2, 0, 0, Ui.GAP));
             col.addView(row);
         }
-        col.addView(Ui.footer(this, r.periods.isEmpty() ? "Log a few periods and her averages will show here."
+        col.addView(Ui.footer(this, r.periods.isEmpty() ? w("Log a few periods and her averages will show here.")
                 : "Based on " + r.periods.size() + " logged period" + (r.periods.size() > 1 ? "s" : "")
-                + ". Averages use her last 6 cycles. Predictions get better as you log more."));
+                + w(". Averages use her last 6 cycles. Predictions get better as you log more.")));
     }
 
     private View stat(String[] s) {
@@ -343,7 +343,7 @@ public class MainActivity extends AppCompatActivity {
         flow.addView(heart);
         key.addView(flow);
         col.addView(key);
-        col.addView(Ui.footer(this, "Tap a day to mark it as a period day, log flow, how she feels and her habits, or add an Intimacy entry."));
+        col.addView(Ui.footer(this, w("Tap a day to mark it as a period day, log flow, how she feels and her habits, or add an Intimacy entry.")));
     }
 
     /** One legend item: a small circle (filled and/or outlined) and its label. */
@@ -411,7 +411,7 @@ public class MainActivity extends AppCompatActivity {
                 changed();
             }));
         }
-        col.addView(Ui.header(this, "How she feels"));
+        col.addView(Ui.header(this, w("How she feels")));
         col.addView(chips(SYM, cur == null ? null : new ArrayList<>(cur.symptoms), true, (v, on) -> {
             DayLog l = data.logFor(day);
             if (on) l.symptoms.add(v); else l.symptoms.remove(v);
@@ -541,7 +541,7 @@ public class MainActivity extends AppCompatActivity {
             List<String> bits = new ArrayList<>();
             if (e.protText() != null) bits.add(e.protText());
             if (e.pullText() != null) bits.add("Pulled out: " + e.pullText());
-            if (e.medLabel() != null) bits.add("She took: " + e.medLabel());
+            if (e.medLabel() != null) bits.add(w("She took: ") + e.medLabel());
             if (!bits.isEmpty()) left.addView(Ui.text(this, TextUtils.join(" · ", bits), 13, R.color.mute, Ui.REGULAR), lp(0, 2, 0, 0));
             if (e.hasNote()) {
                 TextView n = Ui.text(this, e.note.trim(), 14, R.color.mute, Ui.REGULAR);
@@ -620,10 +620,10 @@ public class MainActivity extends AppCompatActivity {
                     if (on) for (int i = 0; i < pullNames.length; i++) if (pullNames[i].equals(v)) pull[0] = pullVals[i];
                 }));
 
-        col.addView(Ui.header(this, "Did she take anything?"));
+        col.addView(Ui.header(this, w("Did she take anything?")));
         String[] medNames = {"None", "Daily pill", "Emergency pill", "Other"};
         int[] medVals = {Encounter.MED_NOTHING, Encounter.MED_DAILY, Encounter.MED_EMERGENCY, Encounter.MED_OTHER};
-        EditText medText = Ui.input(this, "What did she take?", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        EditText medText = Ui.input(this, w("What did she take?"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         medText.setFilters(new InputFilter[]{new InputFilter.LengthFilter(120)});
         if (existing != null && existing.medText != null) medText.setText(existing.medText);
         medText.setVisibility(med[0] == Encounter.MED_OTHER ? View.VISIBLE : View.GONE);
@@ -753,7 +753,7 @@ public class MainActivity extends AppCompatActivity {
         if (!r.periods.isEmpty()) col.addView(Ui.footer(this, "Tap a period to delete it."));
 
         // ----- her habits
-        col.addView(Ui.header(this, "Her habits"));
+        col.addView(Ui.header(this, w("Her habits")));
         LinearLayout hg = Ui.group(this);
         List<Integer> logged = new ArrayList<>(data.logs.keySet());
         Collections.sort(logged, Collections.reverseOrder());
@@ -833,7 +833,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout ng = Ui.group(this);
         Ui.add(ng, reminderRow(Notify.LOG, "Evening nudge to log", "21:00", Reminders.K_LOG));
         Ui.add(ng, reminderRow(Notify.WINDOW, "Fertile window starts", "09:00", Reminders.K_WINDOW));
-        Ui.add(ng, reminderRow(Notify.PERIOD, "Her period expected", "09:00", Reminders.K_PERIOD));
+        Ui.add(ng, reminderRow(Notify.PERIOD, w("Her period expected"), "09:00", Reminders.K_PERIOD));
         col.addView(ng);
         col.addView(Ui.footer(this, "Every notification says only \"" + Notify.TEXT + "\". The small icon tells you which one it is."));
 
@@ -873,7 +873,7 @@ public class MainActivity extends AppCompatActivity {
                 .show());
         Ui.add(wg, wipe);
         col.addView(wg, lp(0, Ui.GAP * 3, 0, 0));
-        col.addView(Ui.footer(this, "Predictions are simple averages from her own history. They can be wrong. This app is not a birth control method or medical advice."));
+        col.addView(Ui.footer(this, w("Predictions are simple averages from her own history. They can be wrong. This app is not a birth control method or medical advice.")));
     }
 
     /** One notification switch with its icon. Turning one on asks for the notification permission if needed. */
@@ -1094,6 +1094,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // =================== small helpers ===================
+    /** On her own phone the app speaks to her: "My cycle", "how I feel". */
+    private String w(String s) {
+        return Cloud.isHer(this) ? firstPerson(s) : s;
+    }
+
+    static String firstPerson(String s) {
+        return s.replace("how she feels", "how I feel").replace("How she feels", "How I feel")
+                .replace("did she take", "did I take").replace("Did she take", "Did I take").replace("She took", "I took")
+                .replaceAll("\\bHer\\b", "My").replaceAll("\\bher\\b", "my");
+    }
     private AlertDialog.Builder dialog() { return new MaterialAlertDialogBuilder(this); }
     private int dp(float v) { return Ui.dp(this, v); }
     private int color(@ColorRes int id) { return ContextCompat.getColor(this, id); }
