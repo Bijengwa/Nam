@@ -4,9 +4,10 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_lock">
 
-    <View
-        android:layout_width="72dp"
-        android:layout_height="72dp"
+    <ImageView
+        android:layout_width="96dp"
+        android:layout_height="96dp"
         android:layout_gravity="center"
-        android:background="@drawable/lock_dot" />
+        android:contentDescription="@null"
+        android:src="@drawable/logo_tile" />
 </FrameLayout>

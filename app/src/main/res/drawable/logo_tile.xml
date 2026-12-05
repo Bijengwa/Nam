@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Nam logo as a rounded tile (same drawing as branding/logo.svg). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M24.00,0.00h60.00a24.00,24.00 0,0 1 24.00,24.00v60.00a24.00,24.00 0,0 1 -24.00,24.00h-60.00a24.00,24.00 0,0 1 -24.00,-24.00v-60.00a24.00,24.00 0,0 1 24.00,-24.00z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="108" android:endY="108">
+                <item android:offset="0" android:color="#FFF0507F" />
+                <item android:offset="1" android:color="#FF9E1446" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group android:pivotX="54" android:pivotY="54" android:rotation="45">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M38.00,39.00h0.00a5.50,5.50 0,0 1 5.50,5.50v19.00a5.50,5.50 0,0 1 -5.50,5.50h-0.00a5.50,5.50 0,0 1 -5.50,-5.50v-19.00a5.50,5.50 0,0 1 5.50,-5.50z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M54.00,29.00h0.00a5.50,5.50 0,0 1 5.50,5.50v39.00a5.50,5.50 0,0 1 -5.50,5.50h-0.00a5.50,5.50 0,0 1 -5.50,-5.50v-39.00a5.50,5.50 0,0 1 5.50,-5.50z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M70.00,39.00h0.00a5.50,5.50 0,0 1 5.50,5.50v19.00a5.50,5.50 0,0 1 -5.50,5.50h-0.00a5.50,5.50 0,0 1 -5.50,-5.50v-19.00a5.50,5.50 0,0 1 5.50,-5.50z" />
+    </group>
+</vector>
