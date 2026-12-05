@@ -20,7 +20,6 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -97,7 +96,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (!Store.unlocked) { goLock(); return; }
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
+        Store.protectScreen(this);
         setContentView(R.layout.activity_main);
         View root = findViewById(R.id.mainRoot);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {

@@ -1,5 +1,6 @@
 package com.example.nam;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -50,6 +51,13 @@ public final class Store {
     public static void replace(Context c, AppData d) {
         cache = d;
         save(c);
+    }
+
+    /** Hide the screen from screenshots, screen recording and the recent-apps preview. */
+    public static void protectScreen(Activity a) {
+        if (!BuildConfig.ALLOW_SCREENSHOTS) {
+            a.getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        }
     }
 
     // ---------- small settings (kept apart from the tracker data) ----------

@@ -18,6 +18,11 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Screens are protected from screenshots (FLAG_SECURE). Only for a one-off build used to take
+        // design screenshots: ./gradlew assembleDebug -Pnam.allowScreenshots=true
+        val allowShots = (project.findProperty("nam.allowScreenshots") as String?) == "true"
+        buildConfigField("boolean", "ALLOW_SCREENSHOTS", allowShots.toString())
     }
 
     buildTypes {
@@ -26,6 +31,9 @@ android {
                 enable = false
             }
         }
+    }
+    buildFeatures {
+        buildConfig = true
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
