@@ -35,6 +35,7 @@ public class LockActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        androidx.activity.EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         Store.protectScreen(this);
         setContentView(R.layout.activity_lock);

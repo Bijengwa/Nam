@@ -25,14 +25,14 @@ public class RingView extends View {
         float d = getResources().getDisplayMetrics().density;
         for (Paint p : new Paint[]{base, per, fer}) {
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(18 * d);
+            p.setStrokeWidth(14 * d);
             p.setStrokeCap(Paint.Cap.ROUND);
         }
-        base.setColor(ContextCompat.getColor(c, R.color.blush));
+        base.setColor(ContextCompat.getColor(c, R.color.field));
         per.setColor(ContextCompat.getColor(c, R.color.berry));
         fer.setColor(ContextCompat.getColor(c, R.color.lav));
         dot.setColor(ContextCompat.getColor(c, R.color.lav_ink));
-        markFill.setColor(ContextCompat.getColor(c, R.color.bg));
+        markFill.setColor(ContextCompat.getColor(c, R.color.card));
         markLine.setColor(ContextCompat.getColor(c, R.color.ink));
         markLine.setStyle(Paint.Style.STROKE);
         markLine.setStrokeWidth(4 * d);

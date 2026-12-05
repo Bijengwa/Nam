@@ -1,6 +1,6 @@
 <resources>
-    <style name="Theme.Nam.Splash" parent="Theme.Nam.Lock">
-        <item name="android:windowBackground">@drawable/bg_lock</item>
-        <item name="android:windowSplashScreenBackground">@color/berry_dark</item>
+    <style name="Theme.Nam.Splash">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:windowSplashScreenBackground">@color/bg</item>
     </style>
 </resources>

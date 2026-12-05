@@ -1,25 +1,56 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.Nam" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.Nam" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/berry</item>
-        <item name="colorPrimaryVariant">@color/berry_dark</item>
         <item name="colorOnPrimary">@color/white</item>
+        <item name="colorPrimaryContainer">@color/blush</item>
+        <item name="colorOnPrimaryContainer">@color/berry</item>
         <item name="colorSecondary">@color/lav_ink</item>
-        <item name="colorSecondaryVariant">@color/lav_ink</item>
         <item name="colorOnSecondary">@color/white</item>
+        <item name="colorAccent">@color/berry</item>
         <item name="android:colorBackground">@color/bg</item>
-        <item name="colorSurface">@color/bg</item>
-        <item name="android:statusBarColor">@color/bg</item>
-        <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="colorSurface">@color/card</item>
+        <item name="colorSurfaceContainerLowest">@color/card</item>
+        <item name="colorSurfaceContainerLow">@color/card</item>
+        <item name="colorSurfaceContainer">@color/card</item>
+        <item name="colorSurfaceContainerHigh">@color/card</item>
+        <item name="colorSurfaceContainerHighest">@color/field</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorOnSurfaceVariant">@color/mute</item>
+        <item name="colorOutline">@color/line</item>
+        <item name="colorOutlineVariant">@color/line</item>
+        <item name="colorError">@color/danger</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Nam.BottomSheet</item>
     </style>
-    <style name="Theme.Nam.Lock">
-        <item name="android:statusBarColor">@color/berry_dark</item>
-        <item name="android:navigationBarColor">@color/berry_dark</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="colorPrimary">@color/white</item>
-        <item name="colorControlActivated">@color/white</item>
+
+    <style name="ThemeOverlay.Nam.BottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.Nam.BottomSheet</item>
     </style>
-    <style name="Theme.Nam.Splash" parent="Theme.Nam.Lock">
-        <item name="android:windowBackground">@drawable/bg_lock</item>
+
+    <style name="Widget.Nam.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/bg</item>
+    </style>
+
+    <!-- The word screen and the splash use the same plain background as the app. -->
+    <style name="Theme.Nam.Lock" />
+
+    <style name="Theme.Nam.Splash">
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+
+    <!-- Word box: soft filled field without an underline. -->
+    <style name="Widget.Nam.WordBox" parent="Widget.Material3.TextInputLayout.FilledBox">
+        <item name="boxBackgroundColor">@color/field</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+        <item name="boxCornerRadiusTopStart">14dp</item>
+        <item name="boxCornerRadiusTopEnd">14dp</item>
+        <item name="boxCornerRadiusBottomStart">14dp</item>
+        <item name="boxCornerRadiusBottomEnd">14dp</item>
+        <item name="endIconTint">@color/mute</item>
+        <item name="hintTextColor">@color/mute</item>
+        <item name="android:textColorHint">@color/mute</item>
     </style>
 </resources>

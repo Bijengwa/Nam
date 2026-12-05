@@ -4,62 +4,54 @@
     android:id="@+id/lockRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_lock"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
+        android:gravity="center"
         android:orientation="vertical"
-        android:paddingStart="32dp"
+        android:paddingStart="24dp"
         android:paddingTop="48dp"
-        android:paddingEnd="32dp"
+        android:paddingEnd="24dp"
         android:paddingBottom="48dp">
 
-        <View
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:layout_marginBottom="28dp"
-            android:background="@drawable/lock_dot" />
+        <ImageView
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_marginBottom="32dp"
+            android:contentDescription="@null"
+            android:src="@drawable/logo_tile" />
 
         <TextView
             android:id="@+id/lockLine"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
             android:lineSpacingMultiplier="1.1"
             android:text="@string/lock_line"
-            android:textColor="@color/white"
-            android:textSize="32sp" />
+            android:textColor="@color/ink"
+            android:textSize="26sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/lockSub"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:alpha="0.8"
-            android:textColor="@color/white"
-            android:textSize="16sp"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.15"
+            android:textColor="@color/mute"
+            android:textSize="15sp"
             android:visibility="gone" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/wordBox"
-            style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+            style="@style/Widget.Nam.WordBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="36dp"
-            android:textColorHint="#CCFFFFFF"
-            app:boxBackgroundColor="#33FFFFFF"
-            app:boxCornerRadiusTopStart="16dp"
-            app:boxCornerRadiusTopEnd="16dp"
-            app:boxCornerRadiusBottomStart="16dp"
-            app:boxCornerRadiusBottomEnd="16dp"
-            app:boxStrokeColor="@color/white"
-            app:boxStrokeWidth="0dp"
-            app:endIconMode="password_toggle"
-            app:endIconTint="@color/white"
-            app:hintTextColor="@color/white">
+            android:layout_marginTop="32dp"
+            app:endIconMode="password_toggle">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/word"
@@ -68,28 +60,20 @@
                 android:imeOptions="actionDone"
                 android:inputType="textPassword"
                 android:maxLines="1"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                android:minHeight="56dp"
+                android:textColor="@color/ink"
+                android:textSize="17sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/word2Box"
-            style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox"
+            style="@style/Widget.Nam.WordBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="8dp"
             android:hint="@string/lock_repeat"
-            android:textColorHint="#CCFFFFFF"
             android:visibility="gone"
-            app:boxBackgroundColor="#33FFFFFF"
-            app:boxCornerRadiusTopStart="16dp"
-            app:boxCornerRadiusTopEnd="16dp"
-            app:boxCornerRadiusBottomStart="16dp"
-            app:boxCornerRadiusBottomEnd="16dp"
-            app:boxStrokeWidth="0dp"
-            app:endIconMode="password_toggle"
-            app:endIconTint="@color/white"
-            app:hintTextColor="@color/white">
+            app:endIconMode="password_toggle">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/word2"
@@ -98,28 +82,32 @@
                 android:imeOptions="actionDone"
                 android:inputType="textPassword"
                 android:maxLines="1"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                android:minHeight="56dp"
+                android:textColor="@color/ink"
+                android:textSize="17sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
             android:id="@+id/lockMsg"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:textColor="@color/white"
-            android:textSize="15sp" />
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:minHeight="20dp"
+            android:textColor="@color/danger"
+            android:textSize="14sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/lockGo"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:layout_marginTop="16dp"
-            android:backgroundTint="@color/white"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:text="@string/lock_go"
             android:textAllCaps="false"
-            android:textColor="@color/berry_dark"
-            android:textSize="18sp"
-            app:cornerRadius="30dp" />
+            android:textSize="17sp"
+            app:backgroundTint="@color/accent_fill"
+            app:cornerRadius="14dp" />
     </LinearLayout>
 </ScrollView>

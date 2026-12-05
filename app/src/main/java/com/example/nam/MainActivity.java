@@ -1,22 +1,22 @@
 package com.example.nam;
 
-import android.app.DatePickerDialog;
 import android.Manifest;
+import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
-import android.net.Uri;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
-import android.text.format.DateFormat;
+import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -28,6 +28,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.ColorRes;
@@ -39,11 +40,14 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.bottomsheet.BottomSheetDragHandleView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.switchmaterial.SwitchMaterial;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -68,11 +72,12 @@ public class MainActivity extends AppCompatActivity {
     private FrameLayout content;
     private BottomNavigationView nav;
     private int tab = R.id.nav_today;
+    private int lastTab = 0;
     private int pickDay;           // day chosen for "started/ended"
     private int monthFirst;        // 1st of the month shown in Calendar
     private int selected = AppData.NONE;
     private String flash;          // short message under the main button
-    private byte[] exportBytes;     // file content waiting for the "save as" screen
+    private byte[] exportBytes;    // file content waiting for the "save as" screen
     private final ActivityResultLauncher<String> saveZip =
             registerForActivityResult(new ActivityResultContracts.CreateDocument("application/zip"), this::writeExport);
     private final ActivityResultLauncher<String> saveCsv =
@@ -94,6 +99,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         if (!Store.unlocked) { goLock(); return; }
         Store.protectScreen(this);
@@ -108,6 +114,7 @@ public class MainActivity extends AppCompatActivity {
         Reminders.schedule(this);
         content = findViewById(R.id.content);
         nav = findViewById(R.id.nav);
+        nav.setItemActiveIndicatorEnabled(false);
         int t = CycleLogic.today();
         pickDay = t;
         monthFirst = firstOfMonth(t);
@@ -148,23 +155,41 @@ public class MainActivity extends AppCompatActivity {
         int t = CycleLogic.today();
         if (pickDay > t) pickDay = t;
         CycleLogic.Result r = CycleLogic.calc(data, t);
+        // keep the scroll position when the same tab is redrawn
+        int keepY = 0;
+        if (content.getChildCount() > 0 && content.getChildAt(0) instanceof ScrollView && lastTab == tab) {
+            keepY = content.getChildAt(0).getScrollY();
+        }
         content.removeAllViews();
         ScrollView sv = new ScrollView(this);
         sv.setClipToPadding(false);
+        sv.setFillViewport(true);
         LinearLayout col = column();
-        col.setPadding(dp(18), dp(18), dp(18), dp(32));
+        col.setPadding(dp(Ui.SIDE), 0, dp(Ui.SIDE), dp(Ui.GAP * 5));
         sv.addView(col);
         if (tab == R.id.nav_calendar) calendarTab(col, r, t);
         else if (tab == R.id.nav_history) historyTab(col, r, t);
         else todayTab(col, r, t);
         content.addView(sv);
+        if (lastTab != tab) {
+            // soft cross-fade between tabs
+            sv.setAlpha(0f);
+            sv.setTranslationY(dp(6));
+            sv.animate().alpha(1f).translationY(0).setDuration(180).start();
+        } else if (keepY > 0) {
+            int y = keepY;
+            sv.post(() -> sv.scrollTo(0, y));
+        }
+        lastTab = tab;
     }
 
     // =================== Today ===================
     private void todayTab(LinearLayout col, CycleLogic.Result r, int t) {
-        col.addView(text("Her cycle", 32, R.color.ink, true), lp(0, 0, 0, 14));
-        LinearLayout card = card();
+        col.addView(Ui.eyebrow(this, CycleLogic.longDay(t)));
+        col.addView(Ui.largeTitle(this, "Her cycle"));
+        LinearLayout card = Ui.card(this);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(Ui.SIDE), dp(Ui.GAP * 3), dp(Ui.SIDE), dp(Ui.SIDE));
         col.addView(card);
 
         String top, big, sub, status;
@@ -193,16 +218,16 @@ public class MainActivity extends AppCompatActivity {
         ringBox.addView(ring, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         LinearLayout mid = column();
         mid.setGravity(Gravity.CENTER);
-        mid.addView(center(text(top, 15, R.color.mute, false)));
-        mid.addView(center(text(big, 40, R.color.ink, true)));
-        mid.addView(center(text(sub, 15, R.color.mute, false)));
+        mid.addView(center(Ui.text(this, top, 15, R.color.mute, Ui.REGULAR)));
+        mid.addView(center(Ui.text(this, big, 44, R.color.ink, Ui.BOLD)));
+        mid.addView(center(Ui.text(this, sub, 15, warn ? R.color.berry : R.color.mute, Ui.REGULAR)));
         ringBox.addView(mid, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         card.addView(ringBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView st = center(text(status, 15, warn ? R.color.berry : R.color.mute, warn));
-        card.addView(st, lp(0, 12, 0, 16));
+        TextView st = center(Ui.text(this, status, 15, warn ? R.color.berry : R.color.mute, Ui.REGULAR));
+        card.addView(st, lp(Ui.GAP, Ui.GAP * 2, Ui.GAP, Ui.GAP * 2));
 
-        MaterialButton main = mainButton(data.open != AppData.NONE ? "Her period ended" : "Her period started");
+        MaterialButton main = Ui.filled(this, data.open != AppData.NONE ? "Her period ended" : "Her period started");
         main.setOnClickListener(v -> {
             String err = CycleLogic.startOrEnd(data, pickDay, CycleLogic.today());
             if (err != null) { flash = err; render(); return; }
@@ -211,44 +236,49 @@ public class MainActivity extends AppCompatActivity {
             pickDay = CycleLogic.today();
             changed();
         });
-        card.addView(main, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+        card.addView(main, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
 
-        String label = pickDay == t ? "Today" : pickDay == t - 1 ? "Yesterday" : CycleLogic.niceYear(pickDay);
-        MaterialButton when = outlineButton("on " + label + "  ▾");
+        String label = pickDay == t ? "today" : pickDay == t - 1 ? "yesterday" : CycleLogic.niceYear(pickDay);
+        MaterialButton when = Ui.plain(this, "On " + label + "  ⌄", R.color.berry);
+        when.setContentDescription("Change the day: " + label);
         when.setOnClickListener(v -> pickDate());
-        card.addView(when, lp(0, 8, 0, 0));
+        card.addView(when, lp(0, Ui.GAP / 2, 0, 0));
         if (flash != null) {
-            card.addView(center(text(flash, 14, R.color.mute, false)), lp(0, 6, 0, 0));
+            card.addView(center(Ui.text(this, flash, 14, R.color.mute, Ui.REGULAR)), lp(0, 0, 0, Ui.GAP));
             flash = null;
         }
-        MaterialButton log = outlineButton("Log symptoms for today");
-        log.setOnClickListener(v -> openDay(CycleLogic.today()));
-        card.addView(log, lp(0, 4, 0, 0));
+
+        col.addView(Ui.header(this, "Her day"));
+        LinearLayout g = Ui.group(this);
+        DayLog todayLog = data.logs.get(t);
+        LinearLayout logRow = Ui.row(this, "Log how she feels", todayLog == null ? null : "Logged", true);
+        Ui.tappable(logRow, v -> openDay(CycleLogic.today()));
+        Ui.add(g, logRow);
+        col.addView(g);
 
         intimacyToday(col, r, t);
 
-        col.addView(text("Her numbers", 22, R.color.ink, true), lp(0, 26, 0, 10));
+        col.addView(Ui.header(this, "Her numbers"));
         String[][] items = {
-                {r.avgCycle + " days", "Average cycle" + (r.cycles.isEmpty() ? " (default setting)" : "")},
-                {r.avgPeriod + " days", "Average period" + (r.doneCount == 0 ? " (default setting)" : "")},
+                {r.avgCycle + " days", "Average cycle" + (r.cycles.isEmpty() ? " (default)" : "")},
+                {r.avgPeriod + " days", "Average period" + (r.doneCount == 0 ? " (default)" : "")},
                 {r.hasData() ? (r.late > 0 ? r.late + " days late" : CycleLogic.nice(r.next)) : "–", "Next period"},
-                {r.cycles.isEmpty() ? "–" : CycleLogic.min(r.cycles) + "–" + CycleLogic.max(r.cycles), "Shortest to longest cycle"}};
+                {r.cycles.isEmpty() ? "–" : CycleLogic.min(r.cycles) + "–" + CycleLogic.max(r.cycles) + " days", "Shortest to longest cycle"}};
         for (int i = 0; i < 4; i += 2) {
             LinearLayout row = new LinearLayout(this);
-            row.addView(stat(items[i]), weight(0, 0, 5, 10));
-            row.addView(stat(items[i + 1]), weight(5, 0, 0, 10));
+            row.addView(stat(items[i]), weight(0, 0, Ui.GAP / 2, Ui.GAP));
+            row.addView(stat(items[i + 1]), weight(Ui.GAP / 2, 0, 0, Ui.GAP));
             col.addView(row);
         }
-        col.addView(text(r.periods.isEmpty() ? "Log a few periods and her averages will show here."
+        col.addView(Ui.footer(this, r.periods.isEmpty() ? "Log a few periods and her averages will show here."
                 : "Based on " + r.periods.size() + " logged period" + (r.periods.size() > 1 ? "s" : "")
-                + ". Averages use her last 6 cycles. Predictions get better as you log more.", 14, R.color.mute, false));
+                + ". Averages use her last 6 cycles. Predictions get better as you log more."));
     }
 
     private View stat(String[] s) {
-        LinearLayout c = card();
-        c.setPadding(dp(14), dp(14), dp(14), dp(14));
-        c.addView(text(s[0], 24, R.color.berry, true));
-        c.addView(text(s[1], 13, R.color.mute, false));
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.text(this, s[0], 22, R.color.ink, Ui.BOLD));
+        c.addView(Ui.text(this, s[1], 13, R.color.mute, Ui.REGULAR), lp(0, Ui.GAP / 2, 0, 0));
         return c;
     }
 
@@ -262,72 +292,100 @@ public class MainActivity extends AppCompatActivity {
 
     // =================== Calendar ===================
     private void calendarTab(LinearLayout col, CycleLogic.Result r, int t) {
-        LinearLayout card = card();
+        col.addView(Ui.eyebrow(this, CycleLogic.monthTitle(t).equals(CycleLogic.monthTitle(monthFirst)) ? "This month" : "Calendar"));
+        col.addView(Ui.largeTitle(this, CycleLogic.monthTitle(monthFirst)));
+        LinearLayout card = Ui.card(this);
+        card.setPadding(dp(Ui.GAP), dp(Ui.GAP), dp(Ui.GAP), dp(Ui.SIDE));
         col.addView(card);
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        MaterialButton prev = roundButton("‹"), next = roundButton("›");
+        MaterialButton prev = Ui.plain(this, "‹  Previous", R.color.berry), next = Ui.plain(this, "Next  ›", R.color.berry);
         prev.setContentDescription("Previous month");
         next.setContentDescription("Next month");
         prev.setOnClickListener(v -> { monthFirst = firstOfMonth(monthFirst - 1); render(); });
         next.setOnClickListener(v -> { monthFirst = firstOfMonth(monthFirst + 32); render(); });
-        TextView title = text(CycleLogic.monthTitle(monthFirst), 19, R.color.ink, true);
-        title.setGravity(Gravity.CENTER);
-        head.addView(prev, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        head.addView(next, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        card.addView(head, lp(0, 0, 0, 10));
+        head.addView(prev);
+        head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        if (monthFirst != firstOfMonth(t)) {
+            MaterialButton back = Ui.plain(this, "Today", R.color.berry);
+            back.setOnClickListener(v -> { monthFirst = firstOfMonth(CycleLogic.today()); render(); });
+            head.addView(back);
+            head.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        }
+        head.addView(next);
+        card.addView(head, lp(0, 0, 0, Ui.GAP));
 
         MonthView mv = new MonthView(this);
         mv.show(monthFirst, r, data.logs, data.encDays(), t, selected);
         mv.setOnDay(day -> { selected = day; render(); openDay(day); });
         card.addView(mv);
 
-        ChipGroup key = new ChipGroup(this);
-        key.addView(keyChip("Period", R.color.berry, R.color.white));
-        key.addView(keyChip("Expected period", R.color.blush, R.color.berry));
-        key.addView(keyChip("Fertile (guess)", R.color.lav, R.color.lav_ink));
-        key.addView(keyChip("Ovulation (guess)", R.color.bg, R.color.lav_ink));
-        key.addView(keyChip("♥ Intimacy", R.color.bg, R.color.berry));
-        card.addView(key, lp(0, 10, 0, 0));
-
-        col.addView(text("Tap any day to mark it as a period day, log flow, how she feels, mood and a note, or add an Intimacy entry.", 14, R.color.mute, false), lp(0, 14, 0, 0));
-        MaterialButton back = outlineButton("Go to this month");
-        back.setOnClickListener(v -> { monthFirst = firstOfMonth(t); render(); });
-        if (monthFirst != firstOfMonth(t)) col.addView(back, lp(0, 10, 0, 0));
+        col.addView(Ui.header(this, "Key"));
+        LinearLayout key = Ui.card(this);
+        ChipGroup flow = new ChipGroup(this);
+        flow.setChipSpacingHorizontal(dp(Ui.SIDE));
+        flow.setChipSpacingVertical(dp(Ui.GAP));
+        flow.addView(legend("Period", R.color.berry, 0));
+        flow.addView(legend("Expected period", 0, R.color.berry));
+        flow.addView(legend("Fertile (estimate)", R.color.lav, R.color.lav_ink));
+        flow.addView(legend("Ovulation (estimate)", 0, R.color.lav_ink));
+        TextView heart = Ui.text(this, "♥  Intimacy", 14, R.color.ink, Ui.REGULAR);
+        heart.setMinHeight(dp(24));
+        heart.setGravity(Gravity.CENTER_VERTICAL);
+        flow.addView(heart);
+        key.addView(flow);
+        col.addView(key);
+        col.addView(Ui.footer(this, "Tap a day to mark it as a period day, log flow, how she feels and her habits, or add an Intimacy entry."));
     }
 
-    private Chip keyChip(String label, @ColorRes int bg, @ColorRes int fg) {
-        Chip c = new Chip(this);
-        c.setText(label);
-        c.setClickable(false);
-        c.setChipBackgroundColor(ColorStateList.valueOf(color(bg)));
-        c.setTextColor(color(fg));
-        c.setChipStrokeColor(ColorStateList.valueOf(color(fg)));
-        c.setChipStrokeWidth(dp(1));
-        c.setTextSize(12);
-        c.setChipMinHeight(dp(30));
-        return c;
+    /** One legend item: a small circle (filled and/or outlined) and its label. */
+    private View legend(String label, @ColorRes int fill, @ColorRes int stroke) {
+        TextView t = Ui.text(this, label, 14, R.color.ink, Ui.REGULAR);
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setSize(dp(14), dp(14));
+        d.setColor(fill == 0 ? 0 : color(fill));
+        if (stroke != 0) d.setStroke(dp(2), color(stroke));
+        t.setCompoundDrawablesRelativeWithIntrinsicBounds(d, null, null, null);
+        t.setCompoundDrawablePadding(dp(Ui.GAP));
+        t.setMinHeight(dp(24));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        return t;
     }
 
-    /** The day sheet: period day on/off, flow, symptoms, mood, sleep, alcohol, exercise, note, intimacy. */
+    // =================== sheets ===================
+    /** A bottom sheet with a drag handle, rounded top corners and a scrolling column. */
+    private BottomSheetDialog sheet(LinearLayout[] colOut) {
+        BottomSheetDialog sheet = new BottomSheetDialog(this);
+        LinearLayout outer = column();
+        outer.addView(new BottomSheetDragHandleView(this));
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = column();
+        col.setPadding(dp(Ui.SIDE), 0, dp(Ui.SIDE), dp(Ui.GAP * 4));
+        sv.addView(col);
+        outer.addView(sv);
+        sheet.setContentView(outer);
+        sheet.getBehavior().setSkipCollapsed(true);
+        sheet.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+        colOut[0] = col;
+        return sheet;
+    }
+
+    /** The day sheet: period day on/off, flow, how she feels, mood, sleep, alcohol, exercise, note, intimacy. */
     private void openDay(int day) {
         int t = CycleLogic.today();
         selected = day;
-        BottomSheetDialog sheet = new BottomSheetDialog(this);
-        ScrollView sv = new ScrollView(this);
-        LinearLayout col = column();
-        col.setPadding(dp(20), dp(20), dp(20), dp(28));
-        col.setBackgroundColor(color(R.color.bg));
-        sv.addView(col);
+        LinearLayout[] holder = new LinearLayout[1];
+        BottomSheetDialog sheet = sheet(holder);
+        LinearLayout col = holder[0];
 
-        col.addView(text(CycleLogic.longDay(day), 22, R.color.ink, true), lp(0, 0, 0, 12));
+        col.addView(Ui.text(this, CycleLogic.longDay(day), 24, R.color.ink, Ui.BOLD), lp(4, 0, 0, Ui.GAP * 2));
         DayLog cur = data.logs.get(day);
         boolean isP = CycleLogic.allDays(data, t).contains(day);
         if (day > t) {
-            col.addView(text("This day is in the future. You can mark periods only for today or earlier.", 14, R.color.mute, false));
+            col.addView(Ui.footer(this, "This day is in the future. Periods can be marked only for today or earlier."));
         } else {
-            MaterialButton tog = isP ? outlineButton("Period day · tap to remove") : mainButton("Mark as period day");
+            MaterialButton tog = isP ? Ui.tonal(this, "Period day · tap to remove") : Ui.filled(this, "Mark as period day");
             tog.setOnClickListener(v -> {
                 CycleLogic.toggleDay(data, day, CycleLogic.today());
                 changed();
@@ -337,7 +395,7 @@ public class MainActivity extends AppCompatActivity {
             col.addView(tog, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         }
         if (isP) {
-            col.addView(label("Flow"));
+            col.addView(Ui.header(this, "Flow"));
             col.addView(chips(FLOW, cur == null ? null : Collections.singletonList(cur.flow), false, (v, on) -> {
                 DayLog l = data.logFor(day);
                 l.flow = on ? v : null;
@@ -345,40 +403,40 @@ public class MainActivity extends AppCompatActivity {
                 changed();
             }));
         }
-        col.addView(label("How she feels"));
+        col.addView(Ui.header(this, "How she feels"));
         col.addView(chips(SYM, cur == null ? null : new ArrayList<>(cur.symptoms), true, (v, on) -> {
             DayLog l = data.logFor(day);
             if (on) l.symptoms.add(v); else l.symptoms.remove(v);
             data.cleanLog(day);
             changed();
         }));
-        col.addView(label("Mood"));
+        col.addView(Ui.header(this, "Mood"));
         col.addView(chips(MOOD, cur == null ? null : Collections.singletonList(cur.mood), false, (v, on) -> {
             DayLog l = data.logFor(day);
             l.mood = on ? v : null;
             data.cleanLog(day);
             changed();
         }));
-        col.addView(label("Sleep"));
+        col.addView(Ui.header(this, "Sleep"));
         col.addView(chips(SLEEP, cur == null ? null : Collections.singletonList(cur.sleep), false, (v, on) -> {
             data.logFor(day).sleep = on ? v : null;
             data.cleanLog(day);
             changed();
         }));
-        col.addView(label("Alcohol"));
+        col.addView(Ui.header(this, "Alcohol"));
         col.addView(chips(ALCOHOL, cur == null ? null : Collections.singletonList(cur.alcohol), false, (v, on) -> {
             data.logFor(day).alcohol = on ? v : null;
             data.cleanLog(day);
             changed();
         }));
-        col.addView(label("Exercise"));
+        col.addView(Ui.header(this, "Exercise"));
         col.addView(chips(EXERCISE, cur == null ? null : Collections.singletonList(cur.exercise), false, (v, on) -> {
             data.logFor(day).exercise = on ? v : null;
             data.cleanLog(day);
             changed();
         }));
-        col.addView(label("Note"));
-        EditText note = input("Anything you want to remember", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        col.addView(Ui.header(this, "Note"));
+        EditText note = Ui.input(this, "Anything to remember", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         note.setMinLines(3);
         note.setGravity(Gravity.TOP);
         if (cur != null && cur.note != null) note.setText(cur.note);
@@ -394,20 +452,19 @@ public class MainActivity extends AppCompatActivity {
         });
         col.addView(note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         if (day <= t) {
-            col.addView(label("Intimacy ♥"));
-            addEntryList(col, data.encOn(day), CycleLogic.calc(data, t), false, e -> { sheet.dismiss(); entrySheet(e, day, () -> openDay(day)); });
-            MaterialButton add = outlineButton("♥  Add entry");
-            add.setOnClickListener(v -> { sheet.dismiss(); entrySheet(null, day, () -> openDay(day)); });
-            col.addView(add, lp(0, 4, 0, 0));
+            col.addView(Ui.header(this, "Intimacy"));
+            LinearLayout g = Ui.group(this);
+            addEntryList(g, data.encOn(day), CycleLogic.calc(data, t), false, e -> { sheet.dismiss(); entrySheet(e, day, () -> openDay(day)); });
+            LinearLayout add = Ui.actionRow(this, "♥  Add entry", R.color.berry);
+            Ui.tappable(add, v -> { sheet.dismiss(); entrySheet(null, day, () -> openDay(day)); });
+            Ui.add(g, add);
+            col.addView(g);
         }
-        MaterialButton done = mainButton("Done");
+        MaterialButton done = Ui.filled(this, "Done");
         done.setOnClickListener(v -> sheet.dismiss());
-        col.addView(done, weightless(0, 18, 0, 0, dp(52)));
+        col.addView(done, weightless(0, Ui.GAP * 3, 0, 0, dp(52)));
 
-        sheet.setContentView(sv);
         sheet.setOnDismissListener(d -> render());
-        sheet.getBehavior().setSkipCollapsed(true);
-        sheet.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
         sheet.show();
     }
 
@@ -416,6 +473,8 @@ public class MainActivity extends AppCompatActivity {
     private ChipGroup chips(String[] values, List<String> on, boolean multi, OnChip cb) {
         ChipGroup g = new ChipGroup(this);
         g.setSingleSelection(!multi);
+        g.setChipSpacingHorizontal(dp(Ui.GAP));
+        g.setChipSpacingVertical(dp(Ui.GAP));
         for (String v : values) {
             Chip c = new Chip(this);
             c.setText(v);
@@ -423,13 +482,15 @@ public class MainActivity extends AppCompatActivity {
             c.setCheckedIconVisible(false);
             c.setChecked(on != null && on.contains(v));
             c.setTextSize(15);
-            c.setChipMinHeight(dp(42));
+            c.setChipMinHeight(dp(40));
+            c.setEnsureMinTouchTargetSize(true);
+            c.setChipCornerRadius(dp(20));
+            c.setChipStrokeWidth(0);
             c.setChipBackgroundColor(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
-                    new int[]{color(R.color.berry), color(R.color.card)}));
+                    new int[]{color(R.color.accent_fill), color(R.color.card)}));
             c.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
                     new int[]{color(R.color.white), color(R.color.ink)}));
-            c.setChipStrokeColor(ColorStateList.valueOf(color(R.color.line)));
-            c.setChipStrokeWidth(dp(1));
+            c.setRippleColor(ColorStateList.valueOf(color(R.color.field)));
             c.setOnClickListener(x -> cb.on(v, c.isChecked()));
             g.addView(c);
         }
@@ -441,50 +502,57 @@ public class MainActivity extends AppCompatActivity {
 
     /** Today tab: quick add, plus what was logged today (or the last entry). */
     private void intimacyToday(LinearLayout col, CycleLogic.Result r, int t) {
-        col.addView(text("Intimacy ♥", 22, R.color.ink, true), lp(0, 26, 0, 10));
-        LinearLayout card = card();
-        col.addView(card);
-        MaterialButton add = mainButton("♥  Add entry");
-        add.setOnClickListener(v -> entrySheet(null, t, null));
-        card.addView(add, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        col.addView(Ui.header(this, "Intimacy"));
+        LinearLayout g = Ui.group(this);
         List<Encounter> today = data.encOn(t);
         if (!today.isEmpty()) {
-            card.addView(label("Today"));
-            addEntryList(card, today, r, false, e -> entrySheet(e, e.day, null));
+            addEntryList(g, today, r, false, e -> entrySheet(e, e.day, null));
         } else if (!data.enc.isEmpty()) {
             Encounter last = data.encNewestFirst().get(0);
-            card.addView(text("Last entry: " + CycleLogic.weekdayYear(last.day) + ", " + Encounter.timeText(this, last.minute),
-                    14, R.color.mute, false), lp(0, 10, 0, 0));
-        } else {
-            card.addView(text("Private log of dates and times, shown against the fertile days.", 14, R.color.mute, false), lp(0, 10, 0, 0));
+            Ui.add(g, Ui.row(this, "Last entry", CycleLogic.nice(last.day) + ", " + Encounter.timeText(this, last.minute), false));
         }
+        LinearLayout add = Ui.actionRow(this, "♥  Add entry", R.color.berry);
+        Ui.tappable(add, v -> entrySheet(null, CycleLogic.today(), null));
+        Ui.add(g, add);
+        col.addView(g);
+        if (data.enc.isEmpty()) col.addView(Ui.footer(this, "A private log of dates and times, shown against the fertile days."));
     }
 
-    /** Rows for a list of entries. Entries in the estimated fertile window are tinted. */
-    private void addEntryList(LinearLayout parent, List<Encounter> list, CycleLogic.Result r, boolean withDate, OnEntry cb) {
+    /** Rows for a list of entries, added to a group. Entries in the estimated fertile window get a tag. */
+    private void addEntryList(LinearLayout group, List<Encounter> list, CycleLogic.Result r, boolean withDate, OnEntry cb) {
         for (Encounter e : list) {
             boolean fert = CycleLogic.inFertileWindow(r, e.day);
-            LinearLayout row = column();
-            GradientDrawable g = rounded(fert ? R.color.lav : R.color.card, 14);
-            g.setStroke(dp(1), color(fert ? R.color.lav_ink : R.color.line));
-            row.setBackground(g);
-            row.setPadding(dp(14), dp(10), dp(14), dp(10));
+            boolean risky = fert && e.prot != Encounter.PROT_YES;
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(dp(Ui.ROW_MIN + 8));
+            row.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 4), dp(Ui.SIDE), dp(Ui.GAP + 4));
+            LinearLayout left = column();
             String time = Encounter.timeText(this, e.minute);
-            row.addView(text(withDate ? CycleLogic.weekdayYear(e.day) + " · " + time : time, 16, fert ? R.color.lav_ink : R.color.ink, true));
-            StringBuilder sub = new StringBuilder();
-            if (e.protText() != null) sub.append(e.protText());
-            if (e.pullText() != null) sub.append(sub.length() > 0 ? " · " : "").append("Pulled out: ").append(e.pullText());
-            if (e.medLabel() != null) sub.append(sub.length() > 0 ? " · " : "").append("She took: ").append(e.medLabel());
-            if (fert) sub.append(sub.length() > 0 ? " · " : "").append("Fertile window");
-            if (sub.length() > 0) {
-                boolean risky = fert && e.prot != Encounter.PROT_YES;
-                row.addView(text(sub.toString(), 13, risky ? R.color.berry : fert ? R.color.lav_ink : R.color.mute, risky));
+            left.addView(Ui.text(this, withDate ? CycleLogic.weekdayYear(e.day) + " · " + time : time, 17, R.color.ink, Ui.REGULAR));
+            List<String> bits = new ArrayList<>();
+            if (e.protText() != null) bits.add(e.protText());
+            if (e.pullText() != null) bits.add("Pulled out: " + e.pullText());
+            if (e.medLabel() != null) bits.add("She took: " + e.medLabel());
+            if (!bits.isEmpty()) left.addView(Ui.text(this, TextUtils.join(" · ", bits), 13, R.color.mute, Ui.REGULAR), lp(0, 2, 0, 0));
+            if (e.hasNote()) {
+                TextView n = Ui.text(this, e.note.trim(), 14, R.color.mute, Ui.REGULAR);
+                n.setMaxLines(2);
+                n.setEllipsize(TextUtils.TruncateAt.END);
+                left.addView(n, lp(0, 2, 0, 0));
             }
-            if (e.hasNote()) row.addView(text(e.note.trim(), 14, fert ? R.color.lav_ink : R.color.mute, false));
-            row.setClickable(true);
-            row.setOnClickListener(v -> cb.on(e));
-            row.setContentDescription("Entry at " + time);
-            parent.addView(row, lp(0, 0, 0, 8));
+            row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            if (fert) {
+                TextView pill = Ui.pill(this, risky ? "Fertile · unprotected" : "Fertile window",
+                        risky ? R.color.blush : R.color.lav, risky ? R.color.berry : R.color.lav_ink);
+                LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                pl.setMarginStart(dp(Ui.GAP));
+                row.addView(pill, pl);
+            }
+            row.addView(Ui.chevron(this));
+            row.setContentDescription("Entry at " + time + (fert ? ", in the fertile window" : ""));
+            Ui.tappable(row, v -> cb.on(e));
+            Ui.add(group, row);
         }
     }
 
@@ -501,44 +569,40 @@ public class MainActivity extends AppCompatActivity {
         int[] pull = {existing != null ? existing.pull : Encounter.PULL_NONE};
         int[] med = {existing != null ? existing.med : Encounter.MED_NONE};
 
-        BottomSheetDialog sheet = new BottomSheetDialog(this);
-        ScrollView sv = new ScrollView(this);
-        LinearLayout col = column();
-        col.setPadding(dp(20), dp(20), dp(20), dp(28));
-        col.setBackgroundColor(color(R.color.bg));
-        sv.addView(col);
-        col.addView(text(existing == null ? "Add entry ♥" : "Edit entry ♥", 22, R.color.ink, true), lp(0, 0, 0, 8));
+        LinearLayout[] holder = new LinearLayout[1];
+        BottomSheetDialog sheet = sheet(holder);
+        LinearLayout col = holder[0];
+        col.addView(Ui.text(this, existing == null ? "New entry" : "Edit entry", 24, R.color.ink, Ui.BOLD), lp(4, 0, 0, Ui.GAP));
 
-        col.addView(label("Date and time"));
-        LinearLayout when = new LinearLayout(this);
-        MaterialButton dateBtn = outlineButton(CycleLogic.weekdayYear(day[0]));
-        MaterialButton timeBtn = outlineButton(Encounter.timeText(this, minute[0]));
-        dateBtn.setOnClickListener(v -> {
+        col.addView(Ui.header(this, "When"));
+        LinearLayout when = Ui.group(this);
+        LinearLayout dateRow = Ui.row(this, "Date", CycleLogic.weekdayYear(day[0]), true);
+        LinearLayout timeRow = Ui.row(this, "Time", Encounter.timeText(this, minute[0]), true);
+        TextView dateVal = (TextView) dateRow.getChildAt(1), timeVal = (TextView) timeRow.getChildAt(1);
+        Ui.tappable(dateRow, v -> {
             Calendar c = CycleLogic.cal(day[0]);
             DatePickerDialog d = new DatePickerDialog(this, (dv, y, m, dd) -> {
                 day[0] = CycleLogic.dayOf(y, m, dd);
-                dateBtn.setText(CycleLogic.weekdayYear(day[0]));
+                dateVal.setText(CycleLogic.weekdayYear(day[0]));
             }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
             d.getDatePicker().setMaxDate(System.currentTimeMillis());
             d.show();
         });
-        timeBtn.setOnClickListener(v -> new TimePickerDialog(this, (tv, h, m) -> {
+        Ui.tappable(timeRow, v -> new TimePickerDialog(this, (tv, h, m) -> {
             minute[0] = h * 60 + m;
-            timeBtn.setText(Encounter.timeText(this, minute[0]));
+            timeVal.setText(Encounter.timeText(this, minute[0]));
         }, minute[0] / 60, minute[0] % 60, DateFormat.is24HourFormat(this)).show());
-        when.addView(dateBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3));
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2);
-        tl.leftMargin = dp(8);
-        when.addView(timeBtn, tl);
+        Ui.add(when, dateRow);
+        Ui.add(when, timeRow);
         col.addView(when);
 
-        col.addView(label("Protection (optional)"));
+        col.addView(Ui.header(this, "Protection"));
         col.addView(chips(new String[]{"Protected", "Unprotected"},
                 existing == null || existing.prot == Encounter.PROT_NONE ? null
                         : Collections.singletonList(existing.prot == Encounter.PROT_YES ? "Protected" : "Unprotected"),
                 false, (v, on) -> prot[0] = !on ? Encounter.PROT_NONE : v.equals("Protected") ? Encounter.PROT_YES : Encounter.PROT_NO));
 
-        col.addView(label("Pulled out? (optional)"));
+        col.addView(Ui.header(this, "Pulled out?"));
         String[] pullNames = {"Yes", "No", "Not applicable"};
         int[] pullVals = {Encounter.PULL_YES, Encounter.PULL_NO, Encounter.PULL_NA};
         col.addView(chips(pullNames, existing == null || existing.pull == Encounter.PULL_NONE ? null
@@ -548,10 +612,10 @@ public class MainActivity extends AppCompatActivity {
                     if (on) for (int i = 0; i < pullNames.length; i++) if (pullNames[i].equals(v)) pull[0] = pullVals[i];
                 }));
 
-        col.addView(label("Did she take anything? (optional)"));
+        col.addView(Ui.header(this, "Did she take anything?"));
         String[] medNames = {"None", "Daily pill", "Emergency pill", "Other"};
         int[] medVals = {Encounter.MED_NOTHING, Encounter.MED_DAILY, Encounter.MED_EMERGENCY, Encounter.MED_OTHER};
-        EditText medText = input("What did she take?", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        EditText medText = Ui.input(this, "What did she take?", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         medText.setFilters(new InputFilter[]{new InputFilter.LengthFilter(120)});
         if (existing != null && existing.medText != null) medText.setText(existing.medText);
         medText.setVisibility(med[0] == Encounter.MED_OTHER ? View.VISIBLE : View.GONE);
@@ -562,17 +626,17 @@ public class MainActivity extends AppCompatActivity {
             if (on) for (int i = 0; i < medNames.length; i++) if (medNames[i].equals(v)) med[0] = medVals[i];
             medText.setVisibility(med[0] == Encounter.MED_OTHER ? View.VISIBLE : View.GONE);
         }));
-        col.addView(medText, lp(0, 8, 0, 0));
+        col.addView(medText, lp(0, Ui.GAP, 0, 0));
 
-        col.addView(label("Note (optional)"));
-        EditText note = input("Anything you want to remember", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        col.addView(Ui.header(this, "Note"));
+        EditText note = Ui.input(this, "Optional", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         note.setMinLines(2);
         note.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
         note.setGravity(Gravity.TOP);
         if (existing != null && existing.note != null) note.setText(existing.note);
         col.addView(note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        MaterialButton save = mainButton("Save");
+        MaterialButton save = Ui.filled(this, "Save");
         Runnable doSave = () -> {
             String n = note.getText().toString().trim();
             String medTxt = medText.getText().toString().trim();
@@ -606,7 +670,7 @@ public class MainActivity extends AppCompatActivity {
             boolean twin = false;
             for (Encounter o : data.enc) if (o != existing && o.day == day[0] && o.minute == minute[0]) twin = true;
             if (!future && !twin) { doSave.run(); return; }
-            new AlertDialog.Builder(this)
+            dialog()
                     .setTitle(future ? "That time is in the future" : "Already logged")
                     .setMessage(future ? "This date and time have not happened yet. Save it anyway?"
                             : "There is already an entry at exactly this date and time. Save another one?")
@@ -614,11 +678,10 @@ public class MainActivity extends AppCompatActivity {
                     .setPositiveButton("Save anyway", (d, x) -> doSave.run())
                     .show();
         });
-        col.addView(save, weightless(0, 18, 0, 0, dp(52)));
+        col.addView(save, weightless(0, Ui.GAP * 3, 0, 0, dp(52)));
         if (existing != null) {
-            MaterialButton del = outlineButton("Delete entry");
-            del.setTextColor(color(R.color.berry));
-            del.setOnClickListener(v -> new AlertDialog.Builder(this)
+            MaterialButton del = Ui.plain(this, "Delete entry", R.color.danger);
+            del.setOnClickListener(v -> dialog()
                     .setTitle("Delete this entry?")
                     .setMessage(CycleLogic.weekdayYear(existing.day) + ", " + Encounter.timeText(this, existing.minute))
                     .setNegativeButton("Cancel", null)
@@ -628,160 +691,177 @@ public class MainActivity extends AppCompatActivity {
                         sheet.dismiss();
                     })
                     .show());
-            col.addView(del, lp(0, 6, 0, 0));
+            col.addView(del, lp(0, Ui.GAP, 0, 0));
         }
-        MaterialButton cancel = outlineButton("Cancel");
+        MaterialButton cancel = Ui.plain(this, "Cancel", R.color.berry);
         cancel.setOnClickListener(v -> sheet.dismiss());
-        col.addView(cancel, lp(0, 6, 0, 0));
+        col.addView(cancel, lp(0, existing != null ? 0 : Ui.GAP, 0, 0));
 
-        sheet.setContentView(sv);
         sheet.setOnDismissListener(d -> { render(); if (onClose != null) onClose.run(); });
-        sheet.getBehavior().setSkipCollapsed(true);
-        sheet.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
         sheet.show();
     }
 
     // =================== History ===================
     private void historyTab(LinearLayout col, CycleLogic.Result r, int t) {
-        col.addView(text("History", 32, R.color.ink, true), lp(0, 0, 0, 14));
-        if (r.periods.isEmpty()) col.addView(text("No periods logged yet.", 15, R.color.mute, false));
+        col.addView(Ui.eyebrow(this, "Everything logged"));
+        col.addView(Ui.largeTitle(this, "History"));
+
+        // ----- periods
+        col.addView(Ui.header(this, "Periods"));
+        LinearLayout pg = Ui.group(this);
+        if (r.periods.isEmpty()) Ui.add(pg, Ui.empty(this, "No periods logged yet.\nMark one on the Today or Calendar tab."));
         int mx = 35;
         for (int c : r.cycles) mx = Math.max(mx, c);
         for (int i = r.periods.size() - 1; i >= 0; i--) {
             CycleLogic.Period p = r.periods.get(i);
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(12), 0, dp(12));
+            row.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 4), dp(Ui.SIDE), dp(Ui.GAP + 4));
             LinearLayout left = column();
-            left.addView(text(CycleLogic.niceYear(p.start), 16, R.color.ink, true));
-            left.addView(text(p.open ? "Still on, day " + (t - p.start + 1)
-                    : p.len + (p.len == 1 ? " day" : " days") + " · to " + CycleLogic.nice(p.end), 14, R.color.mute, false));
+            left.addView(Ui.text(this, CycleLogic.niceYear(p.start), 17, R.color.ink, Ui.REGULAR));
+            left.addView(Ui.text(this, (p.open ? "Still on, day " + (t - p.start + 1)
+                    : p.len + (p.len == 1 ? " day" : " days") + " · to " + CycleLogic.nice(p.end))
+                    + (p.cycle > 0 ? " · cycle " + p.cycle + " days" : " · current cycle"), 13, R.color.mute, Ui.REGULAR), lp(0, 2, 0, 0));
             LinearLayout bar = new LinearLayout(this);
-            bar.setBackground(rounded(R.color.blush, 6));
+            bar.setBackground(Ui.rounded(this, R.color.field, 3));
             View fill = new View(this);
-            fill.setBackground(rounded(R.color.berry, 6));
+            fill.setBackground(Ui.rounded(this, R.color.berry, 3));
             float w = p.cycle > 0 ? Math.min(1f, p.cycle / (float) mx) : 0f;
             bar.setWeightSum(1f);
-            bar.addView(fill, new LinearLayout.LayoutParams(0, dp(12), w));
-            left.addView(bar, weightless(0, 8, 0, 4, dp(12)));
-            left.addView(text(p.cycle > 0 ? "Cycle " + p.cycle + " days" : "Current cycle", 13, R.color.mute, false));
+            bar.addView(fill, new LinearLayout.LayoutParams(0, dp(6), w));
+            left.addView(bar, weightless(0, Ui.GAP, 0, 0, dp(6)));
             row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            MaterialButton del = outlineButton("Delete");
-            del.setOnClickListener(v -> new AlertDialog.Builder(this)
+            row.addView(Ui.chevron(this));
+            Ui.tappable(row, v -> dialog()
                     .setTitle("Delete this period?")
                     .setMessage(CycleLogic.niceYear(p.start) + " to " + CycleLogic.niceYear(p.end))
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton("Keep", null)
                     .setPositiveButton("Delete", (d, x) -> { CycleLogic.deletePeriod(data, p); changed(); })
                     .show());
-            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            dl.leftMargin = dp(12);
-            row.addView(del, dl);
-            col.addView(row);
-            View line = new View(this);
-            line.setBackgroundColor(color(R.color.line));
-            col.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+            Ui.add(pg, row);
         }
+        col.addView(pg);
+        if (!r.periods.isEmpty()) col.addView(Ui.footer(this, "Tap a period to delete it."));
 
-        col.addView(text("Her habits", 22, R.color.ink, true), lp(0, 28, 0, 4));
+        // ----- her habits
+        col.addView(Ui.header(this, "Her habits"));
+        LinearLayout hg = Ui.group(this);
         List<Integer> logged = new ArrayList<>(data.logs.keySet());
         Collections.sort(logged, Collections.reverseOrder());
-        if (logged.isEmpty()) {
-            col.addView(text("Nothing logged yet. Tap a day on the Calendar to log mood, symptoms, sleep, alcohol, exercise or a note.", 14, R.color.mute, false));
-        } else {
-            col.addView(text("Newest first. Tap a day to see or change it.", 14, R.color.mute, false), lp(0, 0, 0, 8));
-            for (int day : logged) {
-                DayLog l = data.logs.get(day);
-                LinearLayout row = column();
-                GradientDrawable g = rounded(R.color.card, 14);
-                g.setStroke(dp(1), color(R.color.line));
-                row.setBackground(g);
-                row.setPadding(dp(14), dp(10), dp(14), dp(10));
-                row.addView(text(CycleLogic.weekdayYear(day), 16, R.color.ink, true));
-                List<String> bits = new ArrayList<>();
-                if (l.flow != null) bits.add("Flow: " + l.flow);
-                if (l.mood != null) bits.add("Mood: " + l.mood);
-                if (!l.symptoms.isEmpty()) bits.add(android.text.TextUtils.join(", ", l.symptoms));
-                if (l.sleep != null) bits.add("Sleep: " + l.sleep);
-                if (l.alcohol != null) bits.add("Alcohol: " + l.alcohol);
-                if (l.exercise != null) bits.add("Exercise: " + l.exercise);
-                if (!bits.isEmpty()) row.addView(text(android.text.TextUtils.join(" · ", bits), 13, R.color.mute, false));
-                if (l.note != null && !l.note.trim().isEmpty()) row.addView(text(l.note.trim(), 14, R.color.mute, false));
-                row.setClickable(true);
-                row.setOnClickListener(v -> openDay(day));
-                col.addView(row, lp(0, 0, 0, 8));
+        if (logged.isEmpty()) Ui.add(hg, Ui.empty(this, "Nothing logged yet.\nTap a day on the Calendar to log mood, symptoms, sleep, alcohol, exercise or a note."));
+        for (int day : logged) {
+            DayLog l = data.logs.get(day);
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 4), dp(Ui.SIDE), dp(Ui.GAP + 4));
+            LinearLayout left = column();
+            left.addView(Ui.text(this, CycleLogic.weekdayYear(day), 17, R.color.ink, Ui.REGULAR));
+            List<String> bits = new ArrayList<>();
+            if (l.flow != null) bits.add("Flow: " + l.flow);
+            if (l.mood != null) bits.add("Mood: " + l.mood);
+            if (!l.symptoms.isEmpty()) bits.add(TextUtils.join(", ", l.symptoms));
+            if (l.sleep != null) bits.add("Sleep: " + l.sleep);
+            if (l.alcohol != null) bits.add("Alcohol: " + l.alcohol);
+            if (l.exercise != null) bits.add("Exercise: " + l.exercise);
+            if (!bits.isEmpty()) left.addView(Ui.text(this, TextUtils.join(" · ", bits), 13, R.color.mute, Ui.REGULAR), lp(0, 2, 0, 0));
+            if (l.note != null && !l.note.trim().isEmpty()) {
+                TextView n = Ui.text(this, l.note.trim(), 14, R.color.mute, Ui.REGULAR);
+                n.setMaxLines(2);
+                n.setEllipsize(TextUtils.TruncateAt.END);
+                left.addView(n, lp(0, 2, 0, 0));
             }
+            row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            row.addView(Ui.chevron(this));
+            Ui.tappable(row, v -> openDay(day));
+            Ui.add(hg, row);
         }
+        col.addView(hg);
 
-        col.addView(text("Intimacy ♥", 22, R.color.ink, true), lp(0, 28, 0, 4));
+        // ----- intimacy
+        col.addView(Ui.header(this, "Intimacy"));
+        LinearLayout ig = Ui.group(this);
         List<Encounter> all = data.encNewestFirst();
-        if (all.isEmpty()) {
-            col.addView(text("Nothing logged yet. Add an entry from the Today tab or by tapping a day on the Calendar.", 14, R.color.mute, false));
-        } else {
-            col.addView(text(all.size() + (all.size() == 1 ? " entry" : " entries") + ", newest first. Tinted entries fall in the estimated fertile window. Tap one to edit or delete it.", 14, R.color.mute, false), lp(0, 0, 0, 8));
-            addEntryList(col, all, r, true, e -> entrySheet(e, e.day, null));
-        }
-        MaterialButton addIn = outlineButton("♥  Add entry");
-        addIn.setOnClickListener(v -> entrySheet(null, t, null));
-        col.addView(addIn, lp(0, 6, 0, 0));
+        addEntryList(ig, all, r, true, e -> entrySheet(e, e.day, null));
+        LinearLayout addIn = Ui.actionRow(this, "♥  Add entry", R.color.berry);
+        Ui.tappable(addIn, v -> entrySheet(null, CycleLogic.today(), null));
+        Ui.add(ig, addIn);
+        col.addView(ig);
+        col.addView(Ui.footer(this, all.isEmpty() ? "Nothing logged yet."
+                : all.size() + (all.size() == 1 ? " entry" : " entries") + ", newest first. Tagged entries fall in the estimated fertile window."));
 
-        col.addView(text("Settings", 22, R.color.ink, true), lp(0, 28, 0, 4));
-        col.addView(text("Used until two or more periods have been logged.", 14, R.color.mute, false));
-        col.addView(stepper("Usual cycle length", data.cyc, 15, 60, v -> { data.cyc = v; changed(); }));
-        col.addView(stepper("Usual period length", data.per, 1, 14, v -> { data.per = v; changed(); }));
-        col.addView(text("Notifications", 22, R.color.ink, true), lp(0, 28, 0, 4));
-        col.addView(text("Every notification says only \"" + Notify.TEXT + "\". The small icon tells you which one it is.", 14, R.color.mute, false));
-        col.addView(reminderRow(Notify.LOG, "Evening nudge to log something (21:00)", Reminders.K_LOG));
-        col.addView(reminderRow(Notify.WINDOW, "Fertile window starting (09:00)", Reminders.K_WINDOW));
-        col.addView(reminderRow(Notify.PERIOD, "Her period expected today (09:00)", Reminders.K_PERIOD));
-        MaterialButton word = outlineButton("Change my secret word");
-        word.setOnClickListener(v -> startActivity(new Intent(this, LockActivity.class).putExtra(LockActivity.EXTRA_CHANGE, true)));
-        col.addView(word, lp(0, 12, 0, 0));
+        // ----- settings
+        col.addView(Ui.header(this, "Settings"));
+        LinearLayout sg = Ui.group(this);
+        Ui.add(sg, stepper("Usual cycle length", data.cyc, 15, 60, v -> { data.cyc = v; changed(); }));
+        Ui.add(sg, stepper("Usual period length", data.per, 1, 14, v -> { data.per = v; changed(); }));
+        LinearLayout word = Ui.row(this, "Change secret word", null, true);
+        Ui.tappable(word, v -> startActivity(new Intent(this, LockActivity.class).putExtra(LockActivity.EXTRA_CHANGE, true)));
+        Ui.add(sg, word);
+        col.addView(sg);
+        col.addView(Ui.footer(this, "The usual lengths are used until two or more periods have been logged."));
 
-        col.addView(text("Your data", 22, R.color.ink, true), lp(0, 28, 0, 4));
-        col.addView(text("Your data is saved only on this phone. Nothing is sent anywhere. Share a backup to keep a copy, for example in your notes or an email to yourself.", 14, R.color.mute, false));
-        MaterialButton share = outlineButton("Share a backup");
-        share.setOnClickListener(v -> {
+        // ----- notifications
+        col.addView(Ui.header(this, "Notifications"));
+        LinearLayout ng = Ui.group(this);
+        Ui.add(ng, reminderRow(Notify.LOG, "Evening nudge to log", "21:00", Reminders.K_LOG));
+        Ui.add(ng, reminderRow(Notify.WINDOW, "Fertile window starts", "09:00", Reminders.K_WINDOW));
+        Ui.add(ng, reminderRow(Notify.PERIOD, "Her period expected", "09:00", Reminders.K_PERIOD));
+        col.addView(ng);
+        col.addView(Ui.footer(this, "Every notification says only \"" + Notify.TEXT + "\". The small icon tells you which one it is."));
+
+        // ----- data
+        col.addView(Ui.header(this, "Your data"));
+        LinearLayout dg = Ui.group(this);
+        LinearLayout share = Ui.actionRow(this, "Share a backup", R.color.berry);
+        Ui.tappable(share, v -> {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, data.toJson());
             startActivity(Intent.createChooser(i, "Save backup"));
         });
-        MaterialButton exportAll = outlineButton("Export everything (CSV files in a zip)");
-        exportAll.setOnClickListener(v -> confirmExport(true));
-        MaterialButton exportIntim = outlineButton("Export the Intimacy log only (CSV)");
-        exportIntim.setOnClickListener(v -> confirmExport(false));
-        MaterialButton load = outlineButton("Load a backup");
-        load.setOnClickListener(v -> loadBackup());
-        MaterialButton wipe = outlineButton("Delete all data");
-        wipe.setTextColor(color(R.color.berry));
-        wipe.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("Delete all your data?")
+        LinearLayout load = Ui.actionRow(this, "Load a backup", R.color.berry);
+        Ui.tappable(load, v -> loadBackup());
+        LinearLayout exportAll = Ui.actionRow(this, "Export everything (CSV files, zip)", R.color.berry);
+        Ui.tappable(exportAll, v -> confirmExport(true));
+        LinearLayout exportIntim = Ui.actionRow(this, "Export Intimacy log (CSV)", R.color.berry);
+        Ui.tappable(exportIntim, v -> confirmExport(false));
+        Ui.add(dg, share);
+        Ui.add(dg, load);
+        Ui.add(dg, exportAll);
+        Ui.add(dg, exportIntim);
+        col.addView(dg);
+        col.addView(Ui.footer(this, "Data is saved only on this phone. Nothing is sent anywhere. Backups and exports are plain text: keep them private."));
+
+        LinearLayout wg = Ui.group(this);
+        LinearLayout wipe = Ui.actionRow(this, "Delete all data", R.color.danger);
+        Ui.tappable(wipe, v -> dialog()
+                .setTitle("Delete all data?")
                 .setMessage("This cannot be undone. Share a backup first if you want to keep it.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete all", (d, x) -> { data.clearAll(); changed(); })
                 .show());
-        col.addView(share, lp(0, 10, 0, 0));
-        col.addView(exportAll, lp(0, 4, 0, 0));
-        col.addView(exportIntim, lp(0, 4, 0, 0));
-        col.addView(load, lp(0, 4, 0, 0));
-        col.addView(wipe, lp(0, 4, 0, 0));
-        col.addView(text("Predictions are simple averages from her own history. They can be wrong. This app is not a birth control method or medical advice.", 13, R.color.mute, false), lp(0, 24, 0, 0));
+        Ui.add(wg, wipe);
+        col.addView(wg, lp(0, Ui.GAP * 3, 0, 0));
+        col.addView(Ui.footer(this, "Predictions are simple averages from her own history. They can be wrong. This app is not a birth control method or medical advice."));
     }
 
     /** One notification switch with its icon. Turning one on asks for the notification permission if needed. */
-    private View reminderRow(int type, String label, String key) {
+    private View reminderRow(int type, String label, String time, String key) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(10), 0, 0);
+        row.setMinimumHeight(dp(Ui.ROW_MIN + 8));
+        row.setPadding(dp(Ui.SIDE), dp(Ui.GAP), dp(Ui.SIDE), dp(Ui.GAP));
         ImageView icon = new ImageView(this);
         icon.setImageResource(Notify.icon(type));
-        icon.setColorFilter(color(R.color.ink));
+        icon.setColorFilter(color(R.color.white));
+        icon.setBackground(Ui.rounded(this, R.color.accent_fill, 7));
+        icon.setPadding(dp(5), dp(5), dp(5), dp(5));
         icon.setContentDescription(null);
-        row.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
-        TextView t = text(label, 16, R.color.ink, false);
-        t.setPadding(dp(12), 0, dp(8), 0);
-        row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        // SwitchMaterial matches the app's MaterialComponents theme. (MaterialSwitch needs a Material 3
-        // theme: here it tried to draw null on/off text and crashed History on the phone.)
-        SwitchMaterial sw = new SwitchMaterial(this);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(30), dp(30)));
+        LinearLayout texts = column();
+        texts.setPadding(dp(Ui.SIDE - 4), 0, dp(Ui.GAP), 0);
+        texts.addView(Ui.text(this, label, 17, R.color.ink, Ui.REGULAR));
+        texts.addView(Ui.text(this, time, 13, R.color.mute, Ui.REGULAR));
+        row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        MaterialSwitch sw = new MaterialSwitch(this);
         sw.setShowText(false);
         sw.setChecked(Store.flag(this, key));
         sw.setContentDescription(label);
@@ -808,7 +888,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** Export asks first: the files are plain text and are not locked by the secret word. */
     private void confirmExport(boolean everything) {
-        new AlertDialog.Builder(this)
+        dialog()
                 .setTitle("Export data")
                 .setMessage(everything
                         ? "This saves period dates, Intimacy entries (date, time and all details) and habits as CSV files in one zip. The files are plain text and are NOT protected by your secret word. Keep them somewhere private."
@@ -847,12 +927,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadBackup() {
-        EditText in = input("Paste a backup here", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        EditText in = Ui.input(this, "Paste a backup here", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         in.setMinLines(4);
+        in.setBackground(Ui.rounded(this, R.color.field, Ui.RADIUS));
         FrameLayout box = new FrameLayout(this);
-        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.setPadding(dp(24), dp(Ui.GAP), dp(24), 0);
         box.addView(in);
-        new AlertDialog.Builder(this)
+        dialog()
                 .setTitle("Load a backup")
                 .setMessage("This replaces the data now in the app.")
                 .setView(box)
@@ -875,23 +956,34 @@ public class MainActivity extends AppCompatActivity {
     private View stepper(String label, int value, int lo, int hi, OnInt cb) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(10), 0, 0);
-        row.addView(text(label, 16, R.color.ink, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        MaterialButton minus = roundButton("−"), plus = roundButton("+");
+        row.setMinimumHeight(dp(Ui.ROW_MIN + 8));
+        row.setPadding(dp(Ui.SIDE), dp(Ui.GAP / 2), dp(Ui.GAP), dp(Ui.GAP / 2));
+        row.addView(Ui.text(this, label, 17, R.color.ink, Ui.REGULAR), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        MaterialButton minus = Ui.tonal(this, "−"), plus = Ui.tonal(this, "+");
+        for (MaterialButton b : new MaterialButton[]{minus, plus}) {
+            b.setPadding(0, 0, 0, 0);
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
+            b.setMinHeight(dp(Ui.ROW_MIN - 8));
+            b.setTextSize(20);
+        }
+        minus.setContentDescription("Less");
+        plus.setContentDescription("More");
         minus.setEnabled(value > lo);
         plus.setEnabled(value < hi);
         minus.setOnClickListener(v -> cb.on(value - 1));
         plus.setOnClickListener(v -> cb.on(value + 1));
-        TextView n = text(value + " d", 17, R.color.ink, true);
+        TextView n = Ui.text(this, value + " d", 17, R.color.ink, Ui.MEDIUM);
         n.setGravity(Gravity.CENTER);
-        row.addView(minus, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        row.addView(n, new LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
-        row.addView(plus, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        row.addView(minus, new LinearLayout.LayoutParams(dp(Ui.ROW_MIN), dp(Ui.ROW_MIN - 8)));
+        row.addView(n, new LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addView(plus, new LinearLayout.LayoutParams(dp(Ui.ROW_MIN), dp(Ui.ROW_MIN - 8)));
         return row;
     }
 
-    // =================== small UI helpers ===================
-    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    // =================== small helpers ===================
+    private AlertDialog.Builder dialog() { return new MaterialAlertDialogBuilder(this); }
+    private int dp(float v) { return Ui.dp(this, v); }
     private int color(@ColorRes int id) { return ContextCompat.getColor(this, id); }
 
     private static int firstOfMonth(int day) {
@@ -899,103 +991,14 @@ public class MainActivity extends AppCompatActivity {
         return CycleLogic.dayOf(c.get(Calendar.YEAR), c.get(Calendar.MONTH), 1);
     }
 
-    private LinearLayout column() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        return l;
-    }
-
-    private GradientDrawable rounded(@ColorRes int fill, int radiusDp) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color(fill));
-        g.setCornerRadius(dp(radiusDp));
-        return g;
-    }
-
-    private LinearLayout card() {
-        LinearLayout c = column();
-        GradientDrawable g = rounded(R.color.card, 22);
-        g.setStroke(dp(1), color(R.color.line));
-        c.setBackground(g);
-        c.setPadding(dp(18), dp(18), dp(18), dp(18));
-        return c;
-    }
-
-    private TextView text(String s, int sp, @ColorRes int col, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(sp);
-        t.setTextColor(color(col));
-        t.setTypeface(bold ? Typeface.create("sans-serif-medium", Typeface.BOLD) : Typeface.create("sans-serif", Typeface.NORMAL));
-        t.setLineSpacing(0, 1.15f);
-        return t;
-    }
+    private LinearLayout column() { return Ui.column(this); }
 
     private TextView center(TextView t) {
         t.setGravity(Gravity.CENTER);
         return t;
     }
 
-    private TextView label(String s) {
-        TextView t = text(s, 14, R.color.mute, false);
-        t.setPadding(0, dp(16), 0, dp(4));
-        return t;
-    }
-
-    private EditText input(String hint, int type) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        e.setInputType(type);
-        e.setTextSize(16);
-        e.setTextColor(color(R.color.ink));
-        e.setHintTextColor(color(R.color.mute));
-        GradientDrawable g = rounded(R.color.card, 14);
-        g.setStroke(dp(1), color(R.color.line));
-        e.setBackground(g);
-        e.setPadding(dp(14), dp(12), dp(14), dp(12));
-        return e;
-    }
-
-    private MaterialButton mainButton(String s) {
-        MaterialButton b = new MaterialButton(this);
-        b.setText(s);
-        b.setAllCaps(false);
-        b.setTextSize(17);
-        b.setCornerRadius(dp(28));
-        b.setBackgroundTintList(ColorStateList.valueOf(color(R.color.berry)));
-        b.setTextColor(color(R.color.white));
-        return b;
-    }
-
-    private MaterialButton outlineButton(String s) {
-        MaterialButton b = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        b.setText(s);
-        b.setAllCaps(false);
-        b.setTextSize(15);
-        b.setCornerRadius(dp(24));
-        b.setTextColor(color(R.color.ink));
-        b.setStrokeColor(ColorStateList.valueOf(color(R.color.line)));
-        b.setMinHeight(dp(48));
-        return b;
-    }
-
-    private MaterialButton roundButton(String s) {
-        MaterialButton b = outlineButton(s);
-        b.setTextSize(20);
-        b.setPadding(0, 0, 0, 0);
-        b.setInsetTop(0);
-        b.setInsetBottom(0);
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
-        b.setCornerRadius(dp(24));
-        return b;
-    }
-
-    private LinearLayout.LayoutParams lp(int l, int t, int r, int b) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        p.setMargins(dp(l), dp(t), dp(r), dp(b));
-        return p;
-    }
+    private LinearLayout.LayoutParams lp(int l, int t, int r, int b) { return Ui.lp(this, l, t, r, b); }
 
     private LinearLayout.LayoutParams weightless(int l, int t, int r, int b, int height) {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height);

@@ -1,15 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Light palette: grouped grey background, white cards, one rose accent. Night values in values-night. -->
 <resources>
-    <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="berry_dark">#FF7A0F35</color>
-    <color name="berry">#FFB3194D</color>
-    <color name="bg">#FFFFFFFF</color>
-    <color name="card">#FFFDF3F6</color>
-    <color name="line">#FFF0D6DF</color>
-    <color name="ink">#FF2A1520</color>
-    <color name="mute">#FF7A5D6A</color>
-    <color name="blush">#FFFBE1E9</color>
-    <color name="lav">#FFE7E1FB</color>
-    <color name="lav_ink">#FF5A47B8</color>
+    <!-- the one accent -->
+    <color name="berry">#FFD6295F</color>
+    <!-- fill behind white text (buttons, selected chips): keeps 4.5:1 contrast in both modes -->
+    <color name="accent_fill">#FFD6295F</color>
+    <color name="blush">#FFFBE4EB</color>
+    <!-- surfaces -->
+    <color name="bg">#FFF2F2F7</color>
+    <color name="card">#FFFFFFFF</color>
+    <color name="field">#FFEFEFF4</color>
+    <color name="bar">#FFF9F9FB</color>
+    <color name="line">#FFDCDCE0</color>
+    <!-- text -->
+    <color name="ink">#FF1C1C1E</color>
+    <color name="mute">#FF6E6E73</color>
+    <color name="danger">#FFD92D20</color>
+    <!-- data colours (calendar / ring): fertile estimate -->
+    <color name="lav">#FFECE9FB</color>
+    <color name="lav_ink">#FF5A4BC2</color>
 </resources>

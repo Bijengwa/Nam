@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="berry">#FFF0507F</color>
-    <color name="bg">#FF170C12</color>
-    <color name="card">#FF22121B</color>
-    <color name="line">#FF3A2230</color>
-    <color name="ink">#FFF6E9EF</color>
-    <color name="mute">#FFBDA3B0</color>
-    <color name="blush">#FF4A1C2E</color>
-    <color name="lav">#FF2F2850</color>
-    <color name="lav_ink">#FFB9AAFF</color>
+    <color name="berry">#FFFF5C8A</color>
+    <color name="accent_fill">#FFCC2F62</color>
+    <color name="blush">#FF3B1724</color>
+    <color name="bg">#FF000000</color>
+    <color name="card">#FF1C1C1E</color>
+    <color name="field">#FF2C2C2E</color>
+    <color name="bar">#FF121214</color>
+    <color name="line">#FF38383A</color>
+    <color name="ink">#FFFFFFFF</color>
+    <color name="mute">#FF98989F</color>
+    <color name="danger">#FFFF6961</color>
+    <color name="lav">#FF27223F</color>
+    <color name="lav_ink">#FFB4A9FF</color>
 </resources>
