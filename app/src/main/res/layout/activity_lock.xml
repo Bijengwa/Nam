@@ -49,7 +49,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="36dp"
-            android:hint="@string/lock_hint"
             android:textColorHint="#CCFFFFFF"
             app:boxBackgroundColor="#33FFFFFF"
             app:boxCornerRadiusTopStart="16dp"

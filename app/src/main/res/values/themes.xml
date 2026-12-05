@@ -19,4 +19,7 @@
         <item name="colorPrimary">@color/white</item>
         <item name="colorControlActivated">@color/white</item>
     </style>
+    <style name="Theme.Nam.Splash" parent="Theme.Nam.Lock">
+        <item name="android:windowBackground">@drawable/bg_lock</item>
+    </style>
 </resources>

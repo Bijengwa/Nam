@@ -14,6 +14,10 @@ public final class Store {
     private static final String K_DATA = "data";
     private static final String K_SALT = "salt";
     private static final String K_HASH = "hash";
+    private static final String K_FAILS = "fails";
+    private static final String K_UNTIL = "until";
+    /** Wrong words in a row before the screen makes the person wait. */
+    private static final int FREE_TRIES = 5;
 
     private static AppData cache;
     /** True after the right word was given in this run of the app. */
@@ -65,6 +69,24 @@ public final class Store {
         String s = p.getString(K_SALT, ""), h = p.getString(K_HASH, null);
         return h != null && MessageDigest.isEqual(h.getBytes(StandardCharsets.UTF_8),
                 hash(s, word).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Milliseconds the person still has to wait before trying a word again (0 = may try). */
+    public static long waitMs(Context c) {
+        return Math.max(0, prefs(c).getLong(K_UNTIL, 0) - System.currentTimeMillis());
+    }
+
+    /** Remember a wrong word. From the 5th wrong word in a row the waiting time doubles each time (30 s, 1 min, ...). */
+    public static void wrongWord(Context c) {
+        SharedPreferences p = prefs(c);
+        int f = p.getInt(K_FAILS, 0) + 1;
+        long until = 0;
+        if (f >= FREE_TRIES) until = System.currentTimeMillis() + 30_000L * (1L << Math.min(f - FREE_TRIES, 6));
+        p.edit().putInt(K_FAILS, f).putLong(K_UNTIL, until).apply();
+    }
+
+    public static void rightWord(Context c) {
+        prefs(c).edit().remove(K_FAILS).remove(K_UNTIL).apply();
     }
 
     /** Words are checked without caring about capital letters or spaces at the ends. */

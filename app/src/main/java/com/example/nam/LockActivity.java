@@ -2,6 +2,7 @@ package com.example.nam;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.CountDownTimer;
 import android.text.Editable;
 import android.view.View;
 import android.view.WindowManager;
@@ -18,7 +19,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 
 /**
- * First screen. Shows the teasing line and a word box.
+ * Second screen (after the splash). Shows one line and a word box.
  * First time: the person chooses the secret word. After that: the app opens only with that word.
  * A wrong word only shakes the box, so nobody learns what the screen wants.
  */
@@ -30,6 +31,8 @@ public class LockActivity extends AppCompatActivity {
     private boolean change;
     private TextInputEditText word, word2;
     private TextView msg;
+    private MaterialButton go;
+    private CountDownTimer waitTimer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,7 +47,7 @@ public class LockActivity extends AppCompatActivity {
         word = findViewById(R.id.word);
         word2 = findViewById(R.id.word2);
         msg = findViewById(R.id.lockMsg);
-        MaterialButton go = findViewById(R.id.lockGo);
+        go = findViewById(R.id.lockGo);
 
         change = getIntent().getBooleanExtra(EXTRA_CHANGE, false);
         setup = change || !Store.hasWord(this);
@@ -67,6 +70,26 @@ public class LockActivity extends AppCompatActivity {
         };
         word.setOnEditorActionListener(done);
         word2.setOnEditorActionListener(done);
+        if (!setup) startWait();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (waitTimer != null) waitTimer.cancel();
+    }
+
+    /** After too many wrong words the box stays shut for a while. */
+    private void startWait() {
+        long ms = Store.waitMs(this);
+        if (waitTimer != null) { waitTimer.cancel(); waitTimer = null; }
+        if (ms <= 0) { go.setEnabled(true); word.setEnabled(true); msg.setText(""); return; }
+        go.setEnabled(false);
+        word.setEnabled(false);
+        waitTimer = new CountDownTimer(ms, 1000) {
+            @Override public void onTick(long left) { msg.setText(getString(R.string.lock_wait, (int) Math.ceil(left / 1000.0))); }
+            @Override public void onFinish() { startWait(); }
+        }.start();
     }
 
     private String text(TextInputEditText e) {
@@ -85,12 +108,16 @@ public class LockActivity extends AppCompatActivity {
             openApp();
             return;
         }
+        if (Store.waitMs(this) > 0) { startWait(); return; }
         if (Store.checkWord(this, w)) {
+            Store.rightWord(this);
             Store.unlocked = true;
             openApp();
         } else {
+            Store.wrongWord(this);
             word.setText("");
             shake();
+            startWait();
         }
     }
 

@@ -1,12 +1,12 @@
 <resources>
     <string name="app_name">Nam</string>
-    <string name="lock_line">Kijana acha umbea,\nkama kweli yanakuhusu\nsema neno.</string>
-    <string name="lock_hint">{ }</string>
+    <string name="lock_line">Hayakuhusu, kama yanakuhusu tunaongelea nini!?</string>
     <string name="lock_repeat">Write it again</string>
-    <string name="lock_go">Sema</string>
+    <string name="lock_go">Ingia</string>
+    <string name="lock_wait">Wait %1$d s</string>
     <string name="setup_title">Choose your secret word</string>
     <string name="setup_title_change">Choose a new secret word</string>
-    <string name="setup_sub">After this, the app opens with the line \"Kijana acha umbea…\" and only your word opens it. Nobody else will know what to type. Remember it well: there is no way to get it back.</string>
+    <string name="setup_sub">After this, the app opens only with your word. Nobody else will know what to type. Remember it well: there is no way to get it back.</string>
     <string name="setup_go">Save my word</string>
     <string name="setup_short">Use at least 3 letters.</string>
     <string name="setup_nomatch">The two words are not the same.</string>

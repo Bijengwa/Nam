@@ -13,15 +13,20 @@
         android:theme="@style/Theme.Nam">
 
         <activity
-            android:name=".LockActivity"
+            android:name=".SplashActivity"
             android:exported="true"
-            android:theme="@style/Theme.Nam.Lock"
-            android:windowSoftInputMode="adjustResize">
+            android:theme="@style/Theme.Nam.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".LockActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Nam.Lock"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".MainActivity"
