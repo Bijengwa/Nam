@@ -50,6 +50,7 @@ public final class CycleLogic {
     public static String iso(int day) { return fmt(day, "yyyy-MM-dd"); }
     public static String nice(int day) { return fmt(day, "d MMM"); }
     public static String niceYear(int day) { return fmt(day, "d MMM yyyy"); }
+    public static String weekdayYear(int day) { return fmt(day, "EEE, d MMM yyyy"); }
     public static String longDay(int day) { return fmt(day, "EEEE, d MMMM"); }
     public static String monthTitle(int day) { return fmt(day, "MMMM yyyy"); }
 
@@ -134,6 +135,28 @@ public final class CycleLogic {
             }
         }
         return r;
+    }
+
+    /**
+     * True when the day falls in the estimated fertile window (5 days before to 1 day after the
+     * estimated ovulation, which is 14 days before the next period). Unlike Result.fertile this
+     * also answers for days that are already past. Period days never count.
+     */
+    public static boolean inFertileWindow(Result r, int day) {
+        if (r.periods.isEmpty() || r.all.contains(day)) return false;
+        Period first = r.periods.get(0);
+        if (inWindow(first.start, day)) return true; // the cycle before the first logged period
+        for (Period p : r.periods) {
+            if (p.cycle >= 15 && p.cycle <= 60 && inWindow(p.start + p.cycle, day)) return true;
+        }
+        for (int k = 1; k <= 6; k++) if (inWindow(r.last.start + r.avgCycle * k, day)) return true;
+        return false;
+    }
+
+    /** nextStart: the (real or estimated) first day of the period that ends the cycle. */
+    private static boolean inWindow(int nextStart, int day) {
+        int o = nextStart - 14;
+        return day >= o - 5 && day <= o + 1;
     }
 
     private static int meanLast(List<Integer> a, int n) {

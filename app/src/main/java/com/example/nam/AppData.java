@@ -4,8 +4,11 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
@@ -15,6 +18,8 @@ public final class AppData {
 
     public final TreeSet<Integer> days = new TreeSet<>();
     public final Map<Integer, DayLog> logs = new HashMap<>();
+    /** The private "Intimacy" log, oldest first. */
+    public final List<Encounter> enc = new ArrayList<>();
     public int open = NONE;
     public int cyc = 28;
     public int per = 5;
@@ -30,9 +35,34 @@ public final class AppData {
         if (l != null && l.isEmpty()) logs.remove(day);
     }
 
+    public void sortEnc() {
+        Collections.sort(enc, (a, b) -> Long.compare(a.key(), b.key()));
+    }
+
+    /** Entries for one day, oldest first. */
+    public List<Encounter> encOn(int day) {
+        List<Encounter> out = new ArrayList<>();
+        for (Encounter e : enc) if (e.day == day) out.add(e);
+        return out;
+    }
+
+    /** All entries, newest first. */
+    public List<Encounter> encNewestFirst() {
+        List<Encounter> out = new ArrayList<>(enc);
+        Collections.sort(out, (a, b) -> Long.compare(b.key(), a.key()));
+        return out;
+    }
+
+    public java.util.Set<Integer> encDays() {
+        java.util.Set<Integer> out = new java.util.HashSet<>();
+        for (Encounter e : enc) out.add(e.day);
+        return out;
+    }
+
     public void clearAll() {
         days.clear();
         logs.clear();
+        enc.clear();
         open = NONE;
     }
 
@@ -55,6 +85,16 @@ public final class AppData {
                 lo.put(CycleLogic.iso(e.getKey()), j);
             }
             o.put("logs", lo);
+            JSONArray ia = new JSONArray();
+            for (Encounter e : encNewestFirst()) {
+                JSONObject j = new JSONObject();
+                j.put("d", CycleLogic.iso(e.day));
+                j.put("t", Encounter.saveTime(e.minute));
+                if (e.prot != Encounter.PROT_NONE) j.put("prot", e.prot == Encounter.PROT_YES ? "y" : "n");
+                if (e.hasNote()) j.put("note", e.note);
+                ia.put(j);
+            }
+            if (ia.length() > 0) o.put("intim", ia);
             o.put("cyc", cyc);
             o.put("per", per);
             return o.toString();
@@ -90,6 +130,22 @@ public final class AppData {
                 if (sy != null) for (int i = 0; i < sy.length(); i++) l.symptoms.add(sy.optString(i));
                 if (!l.isEmpty()) d.logs.put(day, l);
             }
+        }
+        // "intim" is missing in data saved before the Intimacy log existed: that is fine.
+        JSONArray ia = o.optJSONArray("intim");
+        if (ia != null) {
+            for (int i = 0; i < ia.length(); i++) {
+                JSONObject j = ia.optJSONObject(i);
+                if (j == null) continue;
+                int day = CycleLogic.parseIso(j.optString("d"));
+                int min = Encounter.parseTime(j.optString("t"));
+                if (day == NONE || min < 0) continue;
+                String pr = j.optString("prot", "");
+                int prot = pr.equals("y") ? Encounter.PROT_YES : pr.equals("n") ? Encounter.PROT_NO : Encounter.PROT_NONE;
+                String note = j.has("note") ? j.optString("note") : null;
+                d.enc.add(new Encounter(day, min, prot, note));
+            }
+            d.sortEnc();
         }
         int c = o.optInt("cyc", 28), p = o.optInt("per", 5);
         d.cyc = c >= 15 && c <= 60 ? c : 28;

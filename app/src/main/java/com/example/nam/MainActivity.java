@@ -1,6 +1,7 @@
 package com.example.nam;
 
 import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -9,6 +10,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.format.DateFormat;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
@@ -147,7 +149,7 @@ public class MainActivity extends AppCompatActivity {
             int n = r.next - t;
             top = "Cycle day"; big = String.valueOf(r.cycleDay);
             sub = n == 0 ? "Period expected today" : "Next period in " + n + (n == 1 ? " day" : " days");
-            status = "Next period expected around " + CycleLogic.nice(r.next) + (r.fertile.contains(t) ? ". Today may be a fertile day." : ".");
+            status = "Next period expected around " + CycleLogic.nice(r.next) + (CycleLogic.inFertileWindow(r, t) ? ". Today may be a fertile day." : ".");
         }
 
         FrameLayout ringBox = new FrameLayout(this);
@@ -187,6 +189,8 @@ public class MainActivity extends AppCompatActivity {
         MaterialButton log = outlineButton("Log symptoms for today");
         log.setOnClickListener(v -> openDay(CycleLogic.today()));
         card.addView(log, lp(0, 4, 0, 0));
+
+        intimacyToday(col, r, t);
 
         col.addView(text("Her numbers", 22, R.color.ink, true), lp(0, 26, 0, 10));
         String[][] items = {
@@ -240,7 +244,7 @@ public class MainActivity extends AppCompatActivity {
         card.addView(head, lp(0, 0, 0, 10));
 
         MonthView mv = new MonthView(this);
-        mv.show(monthFirst, r, data.logs, t, selected);
+        mv.show(monthFirst, r, data.logs, data.encDays(), t, selected);
         mv.setOnDay(day -> { selected = day; render(); openDay(day); });
         card.addView(mv);
 
@@ -249,9 +253,10 @@ public class MainActivity extends AppCompatActivity {
         key.addView(keyChip("Expected period", R.color.blush, R.color.berry));
         key.addView(keyChip("Fertile (guess)", R.color.lav, R.color.lav_ink));
         key.addView(keyChip("Ovulation (guess)", R.color.bg, R.color.lav_ink));
+        key.addView(keyChip("♥ Intimacy", R.color.bg, R.color.berry));
         card.addView(key, lp(0, 10, 0, 0));
 
-        col.addView(text("Tap any day to mark it as a period day, or to log flow, how you feel, mood and a note.", 14, R.color.mute, false), lp(0, 14, 0, 0));
+        col.addView(text("Tap any day to mark it as a period day, log flow, how she feels, mood and a note, or add an Intimacy entry.", 14, R.color.mute, false), lp(0, 14, 0, 0));
         MaterialButton back = outlineButton("Go to this month");
         back.setOnClickListener(v -> { monthFirst = firstOfMonth(t); render(); });
         if (monthFirst != firstOfMonth(t)) col.addView(back, lp(0, 10, 0, 0));
@@ -335,6 +340,13 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         col.addView(note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (day <= t) {
+            col.addView(label("Intimacy ♥"));
+            addEntryList(col, data.encOn(day), CycleLogic.calc(data, t), false, e -> { sheet.dismiss(); entrySheet(e, day, () -> openDay(day)); });
+            MaterialButton add = outlineButton("♥  Add entry");
+            add.setOnClickListener(v -> { sheet.dismiss(); entrySheet(null, day, () -> openDay(day)); });
+            col.addView(add, lp(0, 4, 0, 0));
+        }
         MaterialButton done = mainButton("Done");
         done.setOnClickListener(v -> sheet.dismiss());
         col.addView(done, weightless(0, 18, 0, 0, dp(52)));
@@ -369,6 +381,157 @@ public class MainActivity extends AppCompatActivity {
             g.addView(c);
         }
         return g;
+    }
+
+    // =================== Intimacy ===================
+    private interface OnEntry { void on(Encounter e); }
+
+    /** Today tab: quick add, plus what was logged today (or the last entry). */
+    private void intimacyToday(LinearLayout col, CycleLogic.Result r, int t) {
+        col.addView(text("Intimacy ♥", 22, R.color.ink, true), lp(0, 26, 0, 10));
+        LinearLayout card = card();
+        col.addView(card);
+        MaterialButton add = mainButton("♥  Add entry");
+        add.setOnClickListener(v -> entrySheet(null, t, null));
+        card.addView(add, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        List<Encounter> today = data.encOn(t);
+        if (!today.isEmpty()) {
+            card.addView(label("Today"));
+            addEntryList(card, today, r, false, e -> entrySheet(e, e.day, null));
+        } else if (!data.enc.isEmpty()) {
+            Encounter last = data.encNewestFirst().get(0);
+            card.addView(text("Last entry: " + CycleLogic.weekdayYear(last.day) + ", " + Encounter.timeText(this, last.minute),
+                    14, R.color.mute, false), lp(0, 10, 0, 0));
+        } else {
+            card.addView(text("Private log of dates and times, shown against the fertile days.", 14, R.color.mute, false), lp(0, 10, 0, 0));
+        }
+    }
+
+    /** Rows for a list of entries. Entries in the estimated fertile window are tinted. */
+    private void addEntryList(LinearLayout parent, List<Encounter> list, CycleLogic.Result r, boolean withDate, OnEntry cb) {
+        for (Encounter e : list) {
+            boolean fert = CycleLogic.inFertileWindow(r, e.day);
+            LinearLayout row = column();
+            GradientDrawable g = rounded(fert ? R.color.lav : R.color.card, 14);
+            g.setStroke(dp(1), color(fert ? R.color.lav_ink : R.color.line));
+            row.setBackground(g);
+            row.setPadding(dp(14), dp(10), dp(14), dp(10));
+            String time = Encounter.timeText(this, e.minute);
+            row.addView(text(withDate ? CycleLogic.weekdayYear(e.day) + " · " + time : time, 16, fert ? R.color.lav_ink : R.color.ink, true));
+            StringBuilder sub = new StringBuilder();
+            if (e.protText() != null) sub.append(e.protText());
+            if (fert) sub.append(sub.length() > 0 ? " · " : "").append("Fertile window");
+            if (sub.length() > 0) {
+                boolean risky = fert && e.prot != Encounter.PROT_YES;
+                row.addView(text(sub.toString(), 13, risky ? R.color.berry : fert ? R.color.lav_ink : R.color.mute, risky));
+            }
+            if (e.hasNote()) row.addView(text(e.note.trim(), 14, fert ? R.color.lav_ink : R.color.mute, false));
+            row.setClickable(true);
+            row.setOnClickListener(v -> cb.on(e));
+            row.setContentDescription("Entry at " + time);
+            parent.addView(row, lp(0, 0, 0, 8));
+        }
+    }
+
+    /**
+     * Add (existing == null) or edit an entry. It starts on defDay at the current time.
+     * onClose runs after the sheet closes, however it closes.
+     */
+    private void entrySheet(Encounter existing, int defDay, Runnable onClose) {
+        int t = CycleLogic.today();
+        Calendar now = Calendar.getInstance();
+        int[] day = {existing != null ? existing.day : Math.min(defDay, t)};
+        int[] minute = {existing != null ? existing.minute : now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)};
+        int[] prot = {existing != null ? existing.prot : Encounter.PROT_NONE};
+
+        BottomSheetDialog sheet = new BottomSheetDialog(this);
+        ScrollView sv = new ScrollView(this);
+        LinearLayout col = column();
+        col.setPadding(dp(20), dp(20), dp(20), dp(28));
+        col.setBackgroundColor(color(R.color.bg));
+        sv.addView(col);
+        col.addView(text(existing == null ? "Add entry ♥" : "Edit entry ♥", 22, R.color.ink, true), lp(0, 0, 0, 8));
+
+        col.addView(label("Date and time"));
+        LinearLayout when = new LinearLayout(this);
+        MaterialButton dateBtn = outlineButton(CycleLogic.weekdayYear(day[0]));
+        MaterialButton timeBtn = outlineButton(Encounter.timeText(this, minute[0]));
+        dateBtn.setOnClickListener(v -> {
+            Calendar c = CycleLogic.cal(day[0]);
+            DatePickerDialog d = new DatePickerDialog(this, (dv, y, m, dd) -> {
+                day[0] = CycleLogic.dayOf(y, m, dd);
+                dateBtn.setText(CycleLogic.weekdayYear(day[0]));
+            }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
+            d.getDatePicker().setMaxDate(System.currentTimeMillis());
+            d.show();
+        });
+        timeBtn.setOnClickListener(v -> new TimePickerDialog(this, (tv, h, m) -> {
+            minute[0] = h * 60 + m;
+            timeBtn.setText(Encounter.timeText(this, minute[0]));
+        }, minute[0] / 60, minute[0] % 60, DateFormat.is24HourFormat(this)).show());
+        when.addView(dateBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 3));
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2);
+        tl.leftMargin = dp(8);
+        when.addView(timeBtn, tl);
+        col.addView(when);
+
+        col.addView(label("Protection (optional)"));
+        col.addView(chips(new String[]{"Protected", "Unprotected"},
+                existing == null || existing.prot == Encounter.PROT_NONE ? null
+                        : Collections.singletonList(existing.prot == Encounter.PROT_YES ? "Protected" : "Unprotected"),
+                false, (v, on) -> prot[0] = !on ? Encounter.PROT_NONE : v.equals("Protected") ? Encounter.PROT_YES : Encounter.PROT_NO));
+
+        col.addView(label("Note (optional)"));
+        EditText note = input("Anything you want to remember", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        note.setMinLines(2);
+        note.setGravity(Gravity.TOP);
+        if (existing != null && existing.note != null) note.setText(existing.note);
+        col.addView(note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        MaterialButton save = mainButton("Save");
+        save.setOnClickListener(v -> {
+            if (day[0] == CycleLogic.today() && minute[0] > Calendar.getInstance().get(Calendar.HOUR_OF_DAY) * 60 + Calendar.getInstance().get(Calendar.MINUTE)) {
+                Toast.makeText(this, "That time has not happened yet.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String n = note.getText().toString().trim();
+            if (existing == null) {
+                data.enc.add(new Encounter(day[0], minute[0], prot[0], n.isEmpty() ? null : n));
+            } else {
+                existing.day = day[0];
+                existing.minute = minute[0];
+                existing.prot = prot[0];
+                existing.note = n.isEmpty() ? null : n;
+            }
+            data.sortEnc();
+            Store.save(this);
+            sheet.dismiss();
+        });
+        col.addView(save, weightless(0, 18, 0, 0, dp(52)));
+        if (existing != null) {
+            MaterialButton del = outlineButton("Delete entry");
+            del.setTextColor(color(R.color.berry));
+            del.setOnClickListener(v -> new AlertDialog.Builder(this)
+                    .setTitle("Delete this entry?")
+                    .setMessage(CycleLogic.weekdayYear(existing.day) + ", " + Encounter.timeText(this, existing.minute))
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete", (d, x) -> {
+                        data.enc.remove(existing);
+                        Store.save(this);
+                        sheet.dismiss();
+                    })
+                    .show());
+            col.addView(del, lp(0, 6, 0, 0));
+        }
+        MaterialButton cancel = outlineButton("Cancel");
+        cancel.setOnClickListener(v -> sheet.dismiss());
+        col.addView(cancel, lp(0, 6, 0, 0));
+
+        sheet.setContentView(sv);
+        sheet.setOnDismissListener(d -> { render(); if (onClose != null) onClose.run(); });
+        sheet.getBehavior().setSkipCollapsed(true);
+        sheet.getBehavior().setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+        sheet.show();
     }
 
     // =================== History ===================
@@ -411,6 +574,18 @@ public class MainActivity extends AppCompatActivity {
             line.setBackgroundColor(color(R.color.line));
             col.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
         }
+
+        col.addView(text("Intimacy ♥", 22, R.color.ink, true), lp(0, 28, 0, 4));
+        List<Encounter> all = data.encNewestFirst();
+        if (all.isEmpty()) {
+            col.addView(text("Nothing logged yet. Add an entry from the Today tab or by tapping a day on the Calendar.", 14, R.color.mute, false));
+        } else {
+            col.addView(text(all.size() + (all.size() == 1 ? " entry" : " entries") + ", newest first. Tinted entries fall in the estimated fertile window. Tap one to edit or delete it.", 14, R.color.mute, false), lp(0, 0, 0, 8));
+            addEntryList(col, all, r, true, e -> entrySheet(e, e.day, null));
+        }
+        MaterialButton addIn = outlineButton("♥  Add entry");
+        addIn.setOnClickListener(v -> entrySheet(null, t, null));
+        col.addView(addIn, lp(0, 6, 0, 0));
 
         col.addView(text("Settings", 22, R.color.ink, true), lp(0, 28, 0, 4));
         col.addView(text("Used until two or more periods have been logged.", 14, R.color.mute, false));
