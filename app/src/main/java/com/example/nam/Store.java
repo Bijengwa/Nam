@@ -111,6 +111,13 @@ public final class Store {
         prefs(c).edit().putBoolean(key, on).apply();
     }
 
+    /** Remove the per-partner reminder switches (logging out). */
+    static void clearPartnerFlags(Context c) {
+        SharedPreferences.Editor e = prefs(c).edit();
+        for (String k : prefs(c).getAll().keySet()) if (k.contains("@")) e.remove(k);
+        e.apply();
+    }
+
     // ---------- secret word ----------
     public static boolean hasWord(Context c) {
         return prefs(c).contains(K_HASH);

@@ -142,6 +142,27 @@ public final class Cloud {
         prefs(c).edit().putString("name", name).putString("role", role).apply();
     }
 
+    /**
+     * Log out: stop sharing on this phone, forget the shared copies and the offline cache, sign out.
+     * The data in the cloud stays; signing in again brings it back. The secret word is kept.
+     */
+    public static void signOut(Context c, Runnable done) {
+        Context app = c.getApplicationContext();
+        stopWatching();
+        Sync.stopAll();
+        for (Partner p : partners(app)) Store.dropSpace(app, p.coupleId);
+        Store.setSpace(app, Store.LOCAL);
+        Store.clearPartnerFlags(app);
+        Sync.clearNotes(app);
+        prefs(app).edit().clear().apply();
+        if (!available(app)) { done.run(); return; }
+        FirebaseAuth.getInstance().signOut();
+        FirebaseFirestore db = db();
+        db.terminate()
+                .continueWithTask(t -> db.clearPersistence())
+                .addOnCompleteListener(t -> { configured = false; done.run(); });
+    }
+
     // ---------- partners ----------
     /** The pairings this account is in, as last seen (works offline). */
     public static List<Partner> partners(Context c) {

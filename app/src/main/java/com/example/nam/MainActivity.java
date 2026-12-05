@@ -817,6 +817,14 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout word = Ui.row(this, "Change secret word", null, true);
         Ui.tappable(word, v -> startActivity(new Intent(this, LockActivity.class).putExtra(LockActivity.EXTRA_CHANGE, true)));
         Ui.add(sg, word);
+        LinearLayout lockNow = Ui.row(this, "Lock now", null, true);
+        Ui.tappable(lockNow, v -> { Store.unlocked = false; goLock(); });
+        Ui.add(sg, lockNow);
+        if (Cloud.signedIn(this)) {
+            LinearLayout out = Ui.actionRow(this, "Log out", R.color.danger);
+            Ui.tappable(out, v -> confirmLogOut());
+            Ui.add(sg, out);
+        }
         col.addView(sg);
         col.addView(Ui.footer(this, "The usual lengths are used until two or more periods have been logged."));
 
@@ -1030,6 +1038,17 @@ public class MainActivity extends AppCompatActivity {
         row.addView(n, new LinearLayout.LayoutParams(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT));
         row.addView(plus, new LinearLayout.LayoutParams(dp(Ui.ROW_MIN), dp(Ui.ROW_MIN - 8)));
         return row;
+    }
+
+    private void confirmLogOut() {
+        dialog().setTitle("Log out?")
+                .setMessage("The shared data is removed from this phone. It stays safe in your account and comes back when you sign in again.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Log out", (d, x) -> Cloud.signOut(this, () -> {
+                    data = Store.data(this);
+                    startActivity(new Intent(this, AccountActivity.class));
+                }))
+                .show();
     }
 
     // =================== partners ===================

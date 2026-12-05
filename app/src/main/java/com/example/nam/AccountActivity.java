@@ -152,6 +152,16 @@ public class AccountActivity extends AppCompatActivity {
         List<Cloud.Partner> ps = Cloud.partners(this);
         if (Cloud.isHer(this)) herSide(col, ps);
         else hisSide(col, ps);
+
+        LinearLayout og = Ui.group(this);
+        LinearLayout out = Ui.actionRow(this, "Log out", R.color.danger);
+        Ui.tappable(out, v -> new MaterialAlertDialogBuilder(this).setTitle("Log out?")
+                .setMessage("The shared data is removed from this phone. It stays safe in your account and comes back when you sign in again.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Log out", (d, x) -> Cloud.signOut(this, () -> { createMode = false; error = null; render(); }))
+                .show());
+        Ui.add(og, out);
+        col.addView(og, Ui.lp(this, 0, Ui.GAP * 4, 0, 0));
     }
 
     private void hisSide(LinearLayout col, List<Cloud.Partner> ps) {

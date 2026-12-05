@@ -198,5 +198,18 @@ public class CloudEmulatorTest {
         assertEquals(cid, Store.space(c));
         assertFalse(Store.hasSpace(c, cid2));
         assertEquals(-1, countOnServer(cid2, "intimacy"));
+
+        // log out: the shared copies leave this phone, the cloud keeps them, signing in brings them back
+        AtomicReference<Boolean> out = new AtomicReference<>(false);
+        Cloud.signOut(c, () -> out.set(true));
+        waitFor(out::get, "log out");
+        assertFalse(Cloud.signedIn(c));
+        assertEquals(Store.LOCAL, Store.space(c));
+        assertFalse(Store.hasSpace(c, cid));
+        assertEquals(0, Store.data(c).days.size());
+        FirebaseFirestore.getInstance().useEmulator("127.0.0.1", 8080); // the new instance after log out
+        assertNull(await(d -> Cloud.signIn(c, "him" + run + "@test.dev", "secret1", d), "sign in after log out"));
+        Cloud.watch(c);
+        waitFor(() -> cid.equals(Store.space(c)) && Store.dataOf(c, cid).days.size() == 9, "data back after sign in");
     }
 }
