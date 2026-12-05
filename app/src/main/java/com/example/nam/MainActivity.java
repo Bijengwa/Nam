@@ -82,6 +82,8 @@ public class MainActivity extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.CreateDocument("application/zip"), this::writeExport);
     private final ActivityResultLauncher<String> saveCsv =
             registerForActivityResult(new ActivityResultContracts.CreateDocument("text/csv"), this::writeExport);
+    private final ActivityResultLauncher<String[]> openPeriodsCsv =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::importPeriods);
     private String pendingFlag;    // reminder switch waiting for the notification permission
     private final ActivityResultLauncher<String> askNotify =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> {
@@ -924,12 +926,16 @@ public class MainActivity extends AppCompatActivity {
         });
         LinearLayout load = Ui.actionRow(this, "Load a backup", R.color.berry);
         Ui.tappable(load, v -> loadBackup());
+        LinearLayout importP = Ui.actionRow(this, "Import past periods (CSV)", R.color.berry);
+        Ui.tappable(importP, v -> openPeriodsCsv.launch(new String[]{"text/csv", "text/comma-separated-values", "text/plain",
+                "application/csv", "application/vnd.ms-excel", "application/octet-stream"}));
         LinearLayout exportAll = Ui.actionRow(this, "Export everything (CSV files, zip)", R.color.berry);
         Ui.tappable(exportAll, v -> confirmExport(true));
         LinearLayout exportIntim = Ui.actionRow(this, "Export Intimacy log (CSV)", R.color.berry);
         Ui.tappable(exportIntim, v -> confirmExport(false));
         Ui.add(dg, share);
         Ui.add(dg, load);
+        Ui.add(dg, importP);
         Ui.add(dg, exportAll);
         Ui.add(dg, exportIntim);
         col.addView(dg);
@@ -1060,6 +1066,44 @@ public class MainActivity extends AppCompatActivity {
         } catch (IOException e) {
             Toast.makeText(this, "Could not save the file.", Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** A periods CSV was picked: show what was found, add it only after a yes. */
+    private void importPeriods(Uri uri) {
+        if (uri == null) return; // cancelled
+        String text;
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("no stream");
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            for (int n; (n = in.read(b)) > 0 && buf.size() < 1_000_000; ) buf.write(b, 0, n);
+            text = buf.toString("UTF-8");
+        } catch (IOException e) {
+            Toast.makeText(this, "Could not read the file.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        int t = CycleLogic.today();
+        ImportCsv.Result res = ImportCsv.periods(text, t, data.per);
+        if (res.periods.isEmpty()) {
+            dialog().setTitle("No periods found")
+                    .setMessage("The file needs a start and an end date on each line, like the periods.csv export:\nstart,end\n2026-02-09,2026-02-15")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        String first = CycleLogic.niceYear(res.periods.get(0)[0]), last = CycleLogic.niceYear(res.periods.get(res.periods.size() - 1)[0]);
+        String msg = res.periods.size() + (res.periods.size() == 1 ? " period" : " periods") + " (" + res.days() + " days), from "
+                + first + " to " + last + "."
+                + (res.badLines.isEmpty() ? "" : "\n" + res.badLines.size() + " line(s) could not be read and will be skipped.")
+                + "\n\nThey are added to " + (Cloud.spaces(this).size() > 1 ? currentLabel() + "'s" : w("her")) + " history. Days already marked stay as they are.";
+        dialog().setTitle("Import periods?")
+                .setMessage(msg)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Import", (d, x) -> {
+                    int added = ImportCsv.addTo(data, res);
+                    changed();
+                    Toast.makeText(this, added == 0 ? "Nothing new: those days were already marked." : "Added " + added + " period days.", Toast.LENGTH_LONG).show();
+                })
+                .show();
     }
 
     private void loadBackup() {
