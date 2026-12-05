@@ -4,6 +4,7 @@ import android.app.DatePickerDialog;
 import android.Manifest;
 import android.app.TimePickerDialog;
 import android.content.Intent;
+import android.net.Uri;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -45,10 +46,14 @@ import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
     private static final String[] FLOW = {"Spotting", "Light", "Medium", "Heavy"};
@@ -68,6 +73,11 @@ public class MainActivity extends AppCompatActivity {
     private int monthFirst;        // 1st of the month shown in Calendar
     private int selected = AppData.NONE;
     private String flash;          // short message under the main button
+    private byte[] exportBytes;     // file content waiting for the "save as" screen
+    private final ActivityResultLauncher<String> saveZip =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("application/zip"), this::writeExport);
+    private final ActivityResultLauncher<String> saveCsv =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("text/csv"), this::writeExport);
     private String pendingFlag;    // reminder switch waiting for the notification permission
     private final ActivityResultLauncher<String> askNotify =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> {
@@ -735,6 +745,10 @@ public class MainActivity extends AppCompatActivity {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, data.toJson());
             startActivity(Intent.createChooser(i, "Save backup"));
         });
+        MaterialButton exportAll = outlineButton("Export everything (CSV files in a zip)");
+        exportAll.setOnClickListener(v -> confirmExport(true));
+        MaterialButton exportIntim = outlineButton("Export the Intimacy log only (CSV)");
+        exportIntim.setOnClickListener(v -> confirmExport(false));
         MaterialButton load = outlineButton("Load a backup");
         load.setOnClickListener(v -> loadBackup());
         MaterialButton wipe = outlineButton("Delete all data");
@@ -746,6 +760,8 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton("Delete all", (d, x) -> { data.clearAll(); changed(); })
                 .show());
         col.addView(share, lp(0, 10, 0, 0));
+        col.addView(exportAll, lp(0, 4, 0, 0));
+        col.addView(exportIntim, lp(0, 4, 0, 0));
         col.addView(load, lp(0, 4, 0, 0));
         col.addView(wipe, lp(0, 4, 0, 0));
         col.addView(text("Predictions are simple averages from her own history. They can be wrong. This app is not a birth control method or medical advice.", 13, R.color.mute, false), lp(0, 24, 0, 0));
@@ -786,6 +802,46 @@ public class MainActivity extends AppCompatActivity {
         });
         row.addView(sw);
         return row;
+    }
+
+    /** Export asks first: the files are plain text and are not locked by the secret word. */
+    private void confirmExport(boolean everything) {
+        new AlertDialog.Builder(this)
+                .setTitle("Export data")
+                .setMessage(everything
+                        ? "This saves period dates, Intimacy entries (date, time and all details) and habits as CSV files in one zip. The files are plain text and are NOT protected by your secret word. Keep them somewhere private."
+                        : "This saves the Intimacy entries (date, time and all details) as one CSV file. The file is plain text and is NOT protected by your secret word. Keep it somewhere private.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Choose where to save", (d, x) -> {
+                    int t = CycleLogic.today();
+                    try {
+                        String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.ENGLISH).format(new java.util.Date());
+                        if (everything) {
+                            exportBytes = ExportCsv.zip(data, t);
+                            saveZip.launch("nam_export_" + stamp + ".zip");
+                        } else {
+                            exportBytes = ExportCsv.bytes(ExportCsv.intimacy(data, t));
+                            saveCsv.launch("nam_intimacy_" + stamp + ".csv");
+                        }
+                    } catch (IOException e) {
+                        Toast.makeText(this, "Could not prepare the export.", Toast.LENGTH_LONG).show();
+                    }
+                })
+                .show();
+    }
+
+    /** The "save as" screen came back: write the prepared file to the place the person picked. */
+    private void writeExport(Uri uri) {
+        byte[] bytes = exportBytes;
+        exportBytes = null;
+        if (uri == null || bytes == null) return; // cancelled
+        try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+            if (out == null) throw new IOException("no stream");
+            out.write(bytes);
+            Toast.makeText(this, "Saved.", Toast.LENGTH_SHORT).show();
+        } catch (IOException e) {
+            Toast.makeText(this, "Could not save the file.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void loadBackup() {
