@@ -1,5 +1,9 @@
 package com.example.nam;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -18,5 +22,30 @@ public final class DayLog {
                 && (note == null || note.trim().isEmpty()) && symptoms.isEmpty()
                 && (sleep == null || sleep.isEmpty()) && (alcohol == null || alcohol.isEmpty())
                 && (exercise == null || exercise.isEmpty());
+    }
+
+    public JSONObject toJson() throws JSONException {
+        JSONObject j = new JSONObject();
+        if (flow != null) j.put("flow", flow);
+        if (mood != null) j.put("mood", mood);
+        if (note != null && !note.trim().isEmpty()) j.put("note", note);
+        if (sleep != null) j.put("sleep", sleep);
+        if (alcohol != null) j.put("alcohol", alcohol);
+        if (exercise != null) j.put("exercise", exercise);
+        if (!symptoms.isEmpty()) j.put("sym", new JSONArray(symptoms));
+        return j;
+    }
+
+    public static DayLog fromJson(JSONObject j) {
+        DayLog l = new DayLog();
+        l.flow = j.has("flow") ? j.optString("flow") : null;
+        l.mood = j.has("mood") ? j.optString("mood") : null;
+        l.note = j.has("note") ? j.optString("note") : null;
+        l.sleep = j.has("sleep") ? j.optString("sleep") : null;
+        l.alcohol = j.has("alcohol") ? j.optString("alcohol") : null;
+        l.exercise = j.has("exercise") ? j.optString("exercise") : null;
+        JSONArray sy = j.optJSONArray("sym");
+        if (sy != null) for (int i = 0; i < sy.length(); i++) l.symptoms.add(sy.optString(i));
+        return l;
     }
 }

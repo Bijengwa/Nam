@@ -66,7 +66,8 @@ public final class Cloud {
 
     // ---------- setup ----------
     public static boolean available(Context c) {
-        return BuildConfig.HAS_FIREBASE && !FirebaseApp.getApps(c.getApplicationContext()).isEmpty();
+        // FirebaseApp starts by itself when the build has google-services.json (BuildConfig.HAS_FIREBASE)
+        return !FirebaseApp.getApps(c.getApplicationContext()).isEmpty();
     }
 
     static FirebaseFirestore db() {
@@ -185,6 +186,7 @@ public final class Cloud {
                     List<Partner> list = new ArrayList<>();
                     for (QueryDocumentSnapshot d : snap) list.add(partnerFrom(d, uid));
                     savePartners(app, list);
+                    Sync.reconcile(app);
                     if (onPartnersChanged != null) onPartnersChanged.run();
                 });
     }
@@ -288,6 +290,7 @@ public final class Cloud {
 
     /** Short, plain messages for the screen. */
     static String message(Exception e) {
+        android.util.Log.w("Nam", "cloud: " + e.getClass().getSimpleName() + ": " + e.getMessage());
         if (e instanceof FirebaseNetworkException) return "No internet connection. Try again when you are online.";
         if (e instanceof FirebaseAuthWeakPasswordException) return "Use a password with 6 or more characters.";
         if (e instanceof FirebaseAuthUserCollisionException) return "There is already an account with this email. Sign in instead.";

@@ -125,6 +125,11 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        // shared data: follow the partner list and redraw when the partner's phone changes something
+        Sync.onRemoteChange = () -> { data = Store.data(this); render(); };
+        Cloud.watch(this);
+        Sync.reconcile(this);
+        data = Store.data(this);
         if (Store.leftAt > 0 && SystemClock.elapsedRealtime() - Store.leftAt > RELOCK_MS) {
             Store.unlocked = false;
             Store.leftAt = 0;
@@ -137,6 +142,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
+        Sync.onRemoteChange = null;
         if (!isChangingConfigurations()) Store.leftAt = SystemClock.elapsedRealtime();
     }
 
@@ -837,13 +843,18 @@ public class MainActivity extends AppCompatActivity {
         Ui.add(dg, exportAll);
         Ui.add(dg, exportIntim);
         col.addView(dg);
-        col.addView(Ui.footer(this, "Data is saved only on this phone. Nothing is sent anywhere. Backups and exports are plain text: keep them private."));
+        boolean shared = !Store.LOCAL.equals(Store.space(this));
+        col.addView(Ui.footer(this, shared
+                ? "Shared between your two phones (kept on this phone too, so it works offline). Backups and exports are plain text: keep them private."
+                : "Data is saved only on this phone. Nothing is sent anywhere. Backups and exports are plain text: keep them private."));
 
         LinearLayout wg = Ui.group(this);
         LinearLayout wipe = Ui.actionRow(this, "Delete all data", R.color.danger);
         Ui.tappable(wipe, v -> dialog()
                 .setTitle("Delete all data?")
-                .setMessage("This cannot be undone. Share a backup first if you want to keep it.")
+                .setMessage(shared
+                        ? "This deletes the shared data on BOTH phones and cannot be undone. Share a backup first if you want to keep it."
+                        : "This cannot be undone. Share a backup first if you want to keep it.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete all", (d, x) -> { data.clearAll(); changed(); })
                 .show());

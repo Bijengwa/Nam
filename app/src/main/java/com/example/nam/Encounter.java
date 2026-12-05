@@ -3,6 +3,9 @@ package com.example.nam;
 import android.content.Context;
 import android.text.format.DateFormat;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.util.GregorianCalendar;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -33,6 +36,8 @@ public final class Encounter {
     public String note;
     /** Offset from UTC (in minutes) of the phone's time zone when the entry was made, e.g. 180 for UTC+03:00. */
     public int tzMin;
+    /** Stays the same for the life of the entry, so both phones know it is the same one. */
+    public String id = java.util.UUID.randomUUID().toString();
 
     public Encounter(int day, int minute, int prot, String note) {
         this.day = day;
@@ -118,5 +123,45 @@ public final class Encounter {
         String[] p = s.split(":");
         int h = Integer.parseInt(p[0]), m = Integer.parseInt(p[1]);
         return h < 24 && m < 60 ? h * 60 + m : -1;
+    }
+
+    /** Same keys as in the backup ("intim" list). */
+    public JSONObject toJson() throws JSONException {
+        JSONObject j = new JSONObject();
+        j.put("id", id);
+        j.put("d", CycleLogic.iso(day));
+        j.put("t", saveTime(minute));
+        j.put("tz", tzMin);                    // offset in minutes of the zone the time was typed in
+        j.put("at", isoWithOffset());          // the same moment as ISO 8601 with offset
+        j.put("ms", epochMillis());            // and as milliseconds since 1970 (UTC)
+        if (prot != PROT_NONE) j.put("prot", prot == PROT_YES ? "y" : "n");
+        if (pull != PULL_NONE) j.put("pull", pull == PULL_YES ? "y" : pull == PULL_NO ? "n" : "na");
+        if (med != MED_NONE) {
+            j.put("med", med == MED_NOTHING ? "none" : med == MED_DAILY ? "daily" : med == MED_EMERGENCY ? "emergency" : "other");
+            if (med == MED_OTHER && medText != null && !medText.trim().isEmpty()) j.put("medtxt", medText.trim());
+        }
+        if (hasNote()) j.put("note", note);
+        return j;
+    }
+
+    /** Returns null when the entry has no valid day or time. */
+    public static Encounter fromJson(JSONObject j) {
+        int day = CycleLogic.parseIso(j.optString("d"));
+        int min = parseTime(j.optString("t"));
+        if (day == AppData.NONE || min < 0) return null;
+        String pr = j.optString("prot", "");
+        int prot = pr.equals("y") ? PROT_YES : pr.equals("n") ? PROT_NO : PROT_NONE;
+        String note = j.has("note") ? j.optString("note") : null;
+        Encounter en = new Encounter(day, min, prot, note); // stamped with this phone's zone...
+        int tz = j.has("tz") ? j.optInt("tz", Integer.MIN_VALUE) : parseOffset(j.optString("at", null));
+        if (tz != Integer.MIN_VALUE && Math.abs(tz) <= 18 * 60) en.tzMin = tz; // ...unless the data says otherwise
+        String pu = j.optString("pull", ""), me = j.optString("med", "");
+        en.pull = pu.equals("y") ? PULL_YES : pu.equals("n") ? PULL_NO : pu.equals("na") ? PULL_NA : PULL_NONE;
+        en.med = me.equals("none") ? MED_NOTHING : me.equals("daily") ? MED_DAILY
+                : me.equals("emergency") ? MED_EMERGENCY : me.equals("other") ? MED_OTHER : MED_NONE;
+        en.medText = j.has("medtxt") ? j.optString("medtxt") : null;
+        String id = j.optString("id", "");
+        if (!id.isEmpty()) en.id = id;
+        return en;
     }
 }

@@ -20,7 +20,8 @@ public final class Store {
     /** Wrong words in a row before the screen makes the person wait. */
     private static final int FREE_TRIES = 5;
 
-    private static AppData cache;
+    /** Data of each space already read: "" = this phone only, otherwise a shared space (couple id). */
+    private static final java.util.Map<String, AppData> cache = new java.util.HashMap<>();
     /** True after the right word was given in this run of the app. */
     public static boolean unlocked = false;
     /** When the app last went to the background. */
@@ -32,25 +33,66 @@ public final class Store {
         return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    public static AppData data(Context c) {
-        if (cache == null) {
-            String s = prefs(c).getString(K_DATA, null);
+    // ---------- spaces ----------
+    // Without an account everything lives in the local space "". Once linked, the shared data of each
+    // pairing is kept (and works offline) in its own space, named by the couple id.
+    public static final String LOCAL = "";
+    private static final String K_SPACE = "space";
+
+    /** The space the app shows now. */
+    public static String space(Context c) { return prefs(c).getString(K_SPACE, LOCAL); }
+
+    public static void setSpace(Context c, String space) { prefs(c).edit().putString(K_SPACE, space).apply(); }
+
+    private static String key(String space) { return LOCAL.equals(space) ? K_DATA : K_DATA + "_" + space; }
+
+    public static boolean hasSpace(Context c, String space) { return cache.containsKey(space) || prefs(c).contains(key(space)); }
+
+    /** Data of the space shown now. */
+    public static AppData data(Context c) { return dataOf(c, space(c)); }
+
+    public static AppData dataOf(Context c, String space) {
+        AppData d = cache.get(space);
+        if (d == null) {
+            String s = prefs(c).getString(key(space), null);
             try {
-                cache = s == null ? new AppData() : AppData.fromJson(s);
+                d = s == null ? new AppData() : AppData.fromJson(s);
             } catch (Exception e) {
-                cache = new AppData();
+                d = new AppData();
             }
+            cache.put(space, d);
         }
-        return cache;
+        return d;
     }
 
-    public static void save(Context c) {
-        prefs(c).edit().putString(K_DATA, data(c).toJson()).apply();
+    /** Save the space shown now (and send it to the partner's phone when shared). */
+    public static void save(Context c) { saveOf(c, space(c)); }
+
+    public static void saveOf(Context c, String space) {
+        saveLocal(c, space);
+        if (!LOCAL.equals(space)) Sync.changed(c, space);
+    }
+
+    /** Save on this phone only (used when the change came from the partner's phone). */
+    static void saveLocal(Context c, String space) {
+        prefs(c).edit().putString(key(space), dataOf(c, space).toJson()).apply();
     }
 
     public static void replace(Context c, AppData d) {
-        cache = d;
+        cache.put(space(c), d);
         save(c);
+    }
+
+    /** Put data into a space without sending it anywhere. */
+    static void putLocal(Context c, String space, AppData d) {
+        cache.put(space, d);
+        saveLocal(c, space);
+    }
+
+    /** Forget a space's copy on this phone (the shared copy in the cloud is not touched). */
+    static void dropSpace(Context c, String space) {
+        cache.remove(space);
+        prefs(c).edit().remove(key(space)).apply();
     }
 
     /** Hide the screen from screenshots, screen recording and the recent-apps preview. */

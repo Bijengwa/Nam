@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "firebase emulators:exec --only firestore --project nam-test \"node rules.test.mjs\""
+    "test": "firebase emulators:exec --only firestore --project nam-test \"node rules.test.mjs\"",
+    "test:app": "firebase emulators:exec --only auth,firestore --project nam-test \"cd .. && NAM_EMULATOR=1 ./gradlew testDebugUnitTest --tests com.example.nam.CloudEmulatorTest\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

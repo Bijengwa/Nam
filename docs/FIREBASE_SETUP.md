@@ -66,5 +66,11 @@ Both phones now show **Linked**.
 - Data in Firestore is protected by the rules and by Google's encryption at rest, but it is not end-to-end
   encrypted: as the owner of the Firebase project you could see it in the console. Protect your Google
   account with 2-step verification.
+- What is shared: period days, the usual lengths, each day's log (flow, mood, symptoms, habits, note) and
+  the Intimacy entries. Each phone keeps a full copy, so the app works offline and sends changes later.
+  The first time a phone links, the data it already had is joined with the shared data (nothing is lost).
+  If both phones change the same thing at the same moment, the last change wins.
 - Optional, to check the rules yourself: install Node.js and Java, then in `firestore-tests/` run
   `npm install` and `npm test` (it starts the local Firestore emulator; it should say "0 failed").
+  `npm run test:app` runs the app's own sign-up, invite, link and sharing test against local emulators
+  (no real project needed; on Windows run it from Git Bash).
