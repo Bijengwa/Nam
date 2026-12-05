@@ -52,6 +52,15 @@ public final class Store {
         save(c);
     }
 
+    // ---------- small settings (kept apart from the tracker data) ----------
+    public static boolean flag(Context c, String key) {
+        return prefs(c).getBoolean(key, false);
+    }
+
+    public static void setFlag(Context c, String key, boolean on) {
+        prefs(c).edit().putBoolean(key, on).apply();
+    }
+
     // ---------- secret word ----------
     public static boolean hasWord(Context c) {
         return prefs(c).contains(K_HASH);

@@ -1,11 +1,14 @@
 package com.example.nam;
 
 import android.app.DatePickerDialog;
+import android.Manifest;
 import android.app.TimePickerDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.text.Editable;
@@ -18,11 +21,14 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.ColorRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -36,6 +42,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -57,6 +64,20 @@ public class MainActivity extends AppCompatActivity {
     private int monthFirst;        // 1st of the month shown in Calendar
     private int selected = AppData.NONE;
     private String flash;          // short message under the main button
+    private String pendingFlag;    // reminder switch waiting for the notification permission
+    private final ActivityResultLauncher<String> askNotify =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> {
+                String key = pendingFlag;
+                pendingFlag = null;
+                if (key == null) return;
+                if (ok) {
+                    Store.setFlag(this, key, true);
+                    Reminders.schedule(this);
+                } else {
+                    Toast.makeText(this, "Notifications are blocked. Allow them for this app in the phone settings.", Toast.LENGTH_LONG).show();
+                }
+                render();
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,6 +92,7 @@ public class MainActivity extends AppCompatActivity {
             return insets;
         });
         data = Store.data(this);
+        Reminders.schedule(this);
         content = findViewById(R.id.content);
         nav = findViewById(R.id.nav);
         int t = CycleLogic.today();
@@ -591,6 +613,11 @@ public class MainActivity extends AppCompatActivity {
         col.addView(text("Used until two or more periods have been logged.", 14, R.color.mute, false));
         col.addView(stepper("Usual cycle length", data.cyc, 15, 60, v -> { data.cyc = v; changed(); }));
         col.addView(stepper("Usual period length", data.per, 1, 14, v -> { data.per = v; changed(); }));
+        col.addView(text("Notifications", 22, R.color.ink, true), lp(0, 28, 0, 4));
+        col.addView(text("Every notification says only \"" + Notify.TEXT + "\". The small icon tells you which one it is.", 14, R.color.mute, false));
+        col.addView(reminderRow(Notify.LOG, "Evening nudge to log something (21:00)", Reminders.K_LOG));
+        col.addView(reminderRow(Notify.WINDOW, "Fertile window starting (09:00)", Reminders.K_WINDOW));
+        col.addView(reminderRow(Notify.PERIOD, "Her period expected today (09:00)", Reminders.K_PERIOD));
         MaterialButton word = outlineButton("Change my secret word");
         word.setOnClickListener(v -> startActivity(new Intent(this, LockActivity.class).putExtra(LockActivity.EXTRA_CHANGE, true)));
         col.addView(word, lp(0, 12, 0, 0));
@@ -616,6 +643,43 @@ public class MainActivity extends AppCompatActivity {
         col.addView(load, lp(0, 4, 0, 0));
         col.addView(wipe, lp(0, 4, 0, 0));
         col.addView(text("Predictions are simple averages from her own history. They can be wrong. This app is not a birth control method or medical advice.", 13, R.color.mute, false), lp(0, 24, 0, 0));
+    }
+
+    /** One notification switch with its icon. Turning one on asks for the notification permission if needed. */
+    private View reminderRow(int type, String label, String key) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(10), 0, 0);
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(Notify.icon(type));
+        icon.setColorFilter(color(R.color.ink));
+        icon.setContentDescription(null);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        TextView t = text(label, 16, R.color.ink, false);
+        t.setPadding(dp(12), 0, dp(8), 0);
+        row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        MaterialSwitch sw = new MaterialSwitch(this);
+        sw.setChecked(Store.flag(this, key));
+        sw.setContentDescription(label);
+        sw.setOnCheckedChangeListener((b, on) -> {
+            if (!b.isPressed()) return;
+            if (on && Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                pendingFlag = key;
+                askNotify.launch(Manifest.permission.POST_NOTIFICATIONS);
+                b.setChecked(false);
+                return;
+            }
+            if (on && !Notify.allowed(this)) {
+                Toast.makeText(this, "Notifications are blocked. Allow them for this app in the phone settings.", Toast.LENGTH_LONG).show();
+                b.setChecked(false);
+                return;
+            }
+            Store.setFlag(this, key, on);
+            Reminders.schedule(this);
+        });
+        row.addView(sw);
+        return row;
     }
 
     private void loadBackup() {
