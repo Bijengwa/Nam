@@ -59,6 +59,7 @@ public class LockActivity extends AppCompatActivity {
             line.setText(change ? R.string.setup_title_change : R.string.setup_title);
             sub.setText(R.string.setup_sub);
             sub.setVisibility(View.VISIBLE);
+            ((com.google.android.material.textfield.TextInputLayout) findViewById(R.id.wordBox)).setHint(getString(R.string.setup_hint));
             findViewById(R.id.word2Box).setVisibility(View.VISIBLE);
             go.setText(R.string.setup_go);
         }
