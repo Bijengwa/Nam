@@ -789,6 +789,15 @@ public class MainActivity extends AppCompatActivity {
         col.addView(Ui.footer(this, all.isEmpty() ? "Nothing logged yet."
                 : all.size() + (all.size() == 1 ? " entry" : " entries") + ", newest first. Tagged entries fall in the estimated fertile window."));
 
+        // ----- account and sharing
+        col.addView(Ui.header(this, "Account"));
+        LinearLayout ag = Ui.group(this);
+        String acc = !Cloud.available(this) ? "Off" : Cloud.signedIn(this) ? (Cloud.partners(this).isEmpty() ? "Not linked" : "Linked") : "Sign in";
+        LinearLayout account = Ui.row(this, "Account and sharing", acc, true);
+        Ui.tappable(account, v -> startActivity(new Intent(this, AccountActivity.class)));
+        Ui.add(ag, account);
+        col.addView(ag);
+
         // ----- settings
         col.addView(Ui.header(this, "Settings"));
         LinearLayout sg = Ui.group(this);

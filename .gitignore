@@ -19,3 +19,6 @@ local.properties
 build/
 *.apk
 *.aab
+
+# Firebase project config: private, never commit (see docs/FIREBASE_SETUP.md)
+google-services.json

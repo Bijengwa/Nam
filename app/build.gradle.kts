@@ -2,6 +2,15 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// Accounts and sharing use Firebase. The project's app/google-services.json is private and is NOT in git
+// (see docs/FIREBASE_SETUP.md). Without it the app still builds and simply works on this phone only.
+val hasFirebaseConfig = file("google-services.json").exists()
+if (hasFirebaseConfig) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn("Nam: app/google-services.json not found, so accounts and sharing are OFF in this build. See docs/FIREBASE_SETUP.md.")
+}
+
 android {
     namespace = "com.example.nam"
     compileSdk {
@@ -23,6 +32,7 @@ android {
         // design screenshots: ./gradlew assembleDebug -Pnam.allowScreenshots=true
         val allowShots = (project.findProperty("nam.allowScreenshots") as String?) == "true"
         buildConfigField("boolean", "ALLOW_SCREENSHOTS", allowShots.toString())
+        buildConfigField("boolean", "HAS_FIREBASE", hasFirebaseConfig.toString())
     }
 
     buildTypes {
@@ -47,6 +57,9 @@ android {
 dependencies {
     implementation(libs.appcompat)
     implementation(libs.material)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     androidTestImplementation(libs.espresso.core)

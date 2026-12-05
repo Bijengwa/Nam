@@ -1,0 +1,75 @@
+rules_version = '2';
+
+// Nam: who may read and write what.
+//  - users/{uid}: only that person.
+//  - couples/{coupleId}: one private space for him and ONE partner. Only its two members can see it or
+//    anything inside it. A partner never sees his other spaces (they are different couple documents she
+//    is not a member of), and he cannot list anything he is not a member of.
+//  - invites/{code}: a one-time code that lets exactly one more person join a space that has one member.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function couple(cid) { return get(/databases/$(database)/documents/couples/$(cid)); }
+    function memberOf(cid) {
+      return signedIn() && exists(/databases/$(database)/documents/couples/$(cid))
+        && me() in couple(cid).data.members;
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    match /couples/{cid} {
+      // read one or query "members array-contains me": only spaces I am in
+      allow read: if signedIn() && me() in resource.data.members;
+
+      // he starts a space with only himself in it
+      allow create: if signedIn()
+        && request.resource.data.owner == me()
+        && request.resource.data.members == [me()];
+
+      // members may rename themselves; nobody can add or remove members this way
+      allow update: if (signedIn() && me() in resource.data.members
+                        && request.resource.data.members == resource.data.members
+                        && request.resource.data.owner == resource.data.owner)
+                    || joining(cid);
+
+      // either of the two can unlink (delete the space)
+      allow delete: if signedIn() && me() in resource.data.members;
+
+      // joining with a valid code: adds only myself, only to a space with one member
+      function joining(cid) {
+        let inv = get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode));
+        return signedIn()
+          && !(me() in resource.data.members)
+          && resource.data.members.size() == 1
+          && request.resource.data.members == resource.data.members.concat([me()])
+          && request.resource.data.owner == resource.data.owner
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'names', 'joinCode'])
+          && inv.data.coupleId == cid
+          && inv.data.expires > request.time;
+      }
+
+      // everything shared inside a space: periods, day logs, Intimacy entries
+      match /{coll}/{doc} {
+        allow read, write: if memberOf(cid);
+      }
+    }
+
+    match /invites/{code} {
+      // a code is looked up one at a time (no listing), only by signed-in people
+      allow get: if signedIn();
+      allow list: if false;
+      // created by the owner of the space it opens, together with that space or for it
+      allow create: if signedIn()
+        && request.resource.data.owner == me()
+        && getAfter(/databases/$(database)/documents/couples/$(request.resource.data.coupleId)).data.owner == me();
+      allow update: if false;
+      // removed by its owner, or by the person who just used it to join
+      allow delete: if signedIn() && (resource.data.owner == me()
+        || me() in getAfter(/databases/$(database)/documents/couples/$(resource.data.coupleId)).data.members);
+    }
+  }
+}
