@@ -18,4 +18,6 @@
     <string name="quick_short">Quick add</string>
     <string name="quick_long">Quick add</string>
     <string name="quick_saved">Saved.</string>
+    <string name="lock_show_word">Onyesha neno</string>
+    <string name="lock_hide_word">Ficha neno</string>
 </resources>

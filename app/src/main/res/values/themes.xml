@@ -40,17 +40,12 @@
         <item name="android:windowBackground">@color/bg</item>
     </style>
 
-    <!-- Word box: soft filled field without an underline. -->
-    <style name="Widget.Nam.WordBox" parent="Widget.Material3.TextInputLayout.FilledBox">
-        <item name="boxBackgroundColor">@color/field</item>
-        <item name="boxStrokeWidth">0dp</item>
-        <item name="boxStrokeWidthFocused">0dp</item>
-        <item name="boxCornerRadiusTopStart">14dp</item>
-        <item name="boxCornerRadiusTopEnd">14dp</item>
-        <item name="boxCornerRadiusBottomStart">14dp</item>
-        <item name="boxCornerRadiusBottomEnd">14dp</item>
-        <item name="endIconTint">@color/mute</item>
-        <item name="hintTextColor">@color/mute</item>
-        <item name="android:textColorHint">@color/mute</item>
+
+    <!-- Fields on the berry word screen: white cursor and selection -->
+    <style name="ThemeOverlay.Nam.OnBerry" parent="">
+        <item name="colorControlActivated">#FFFFFFFF</item>
+        <item name="colorControlNormal">#FFFFFFFF</item>
+        <item name="colorControlHighlight">#33FFFFFF</item>
+        <item name="android:textColorHighlight">#66FFFFFF</item>
     </style>
 </resources>

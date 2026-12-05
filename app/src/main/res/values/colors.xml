@@ -20,4 +20,19 @@
     <!-- data colours (calendar / ring): fertile estimate -->
     <color name="lav">#FFECE9FB</color>
     <color name="lav_ink">#FF5A4BC2</color>
+
+    <!-- word screen (same in light and dark mode) -->
+    <color name="lock_top">#FF8E0E3A</color>
+    <color name="lock_bottom">#FFC2185B</color>
+    <color name="lock_shape">#FF4A0420</color>
+    <color name="lock_gold">#FFF2A93B</color>
+    <color name="lock_gold_light">#FFFFD98A</color>
+    <color name="lock_gold_deep">#FFE08A22</color>
+    <color name="lock_berry_text">#FFA01048</color>
+    <color name="lock_field_fill">#66300016</color>
+    <color name="lock_field_line">#66FFFFFF</color>
+    <color name="lock_hint">#99FFFFFF</color>
+    <color name="lock_sub">#CCFFFFFF</color>
+    <color name="lock_msg">#FFFFD0D0</color>
+    <color name="lock_wrong">#FFFF5A5A</color>
 </resources>

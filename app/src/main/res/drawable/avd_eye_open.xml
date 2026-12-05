@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/ic_eye_closed">
+    <target android:name="slash" android:animation="@animator/avd_eye_open_slash" />
+    <target android:name="pupil" android:animation="@animator/avd_eye_open_pupil" />
+</animated-vector>

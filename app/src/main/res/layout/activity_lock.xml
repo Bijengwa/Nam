@@ -1,113 +1,241 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<!-- The word screen: berry gradient, white logo card, gold ribbons (drawn by LockBackdrop), then the word box. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="Overdraw"
     android:id="@+id/lockRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:background="@color/lock_top">
 
-    <LinearLayout
+    <com.example.nam.LockBackdrop
+        android:id="@+id/lockBackdrop"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingTop="48dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="48dp">
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
 
-        <ImageView
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_marginBottom="32dp"
-            android:contentDescription="@null"
-            android:src="@drawable/logo_tile" />
+    <ScrollView
+        android:id="@+id/lockScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true">
 
-        <TextView
-            android:id="@+id/lockLine"
+        <LinearLayout
+            android:id="@+id/lockContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:lineSpacingMultiplier="1.1"
-            android:text="@string/lock_line"
-            android:textColor="@color/ink"
-            android:textSize="26sp"
-            android:textStyle="bold" />
+            android:orientation="vertical"
+            android:paddingBottom="96dp">
 
-        <TextView
-            android:id="@+id/lockSub"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:lineSpacingMultiplier="1.15"
-            android:textColor="@color/mute"
-            android:textSize="15sp"
-            android:visibility="gone" />
+            <!-- header: logo card at the top left; the building and the ribbon are drawn behind -->
+            <FrameLayout
+                android:id="@+id/lockHeader"
+                tools:ignore="UselessParent"
+                android:layout_width="match_parent"
+                android:layout_height="208dp">
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/wordBox"
-            style="@style/Widget.Nam.WordBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            app:endIconMode="password_toggle">
+                <FrameLayout
+                    android:id="@+id/logoCard"
+                    android:layout_width="88dp"
+                    android:layout_height="88dp"
+                    android:layout_marginStart="28dp"
+                    android:layout_marginTop="28dp"
+                    android:background="@drawable/bg_lock_card"
+                    android:elevation="6dp">
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/word"
+                    <ImageView
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@null"
+                        android:src="@drawable/logo_tile" />
+
+                    <View
+                        android:id="@+id/logoShimmer"
+                        android:layout_width="36dp"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/bg_lock_shimmer"
+                        android:rotation="18" />
+                </FrameLayout>
+            </FrameLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <LinearLayout
+                android:id="@+id/lockBody"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:imeOptions="actionDone"
-                android:inputType="textPassword"
-                android:maxLines="1"
-                android:minHeight="56dp"
-                android:textColor="@color/ink"
-                android:textSize="17sp" />
-        </com.google.android.material.textfield.TextInputLayout>
+                android:layout_marginTop="24dp"
+                android:orientation="vertical"
+                android:paddingStart="28dp"
+                android:paddingEnd="28dp">
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/word2Box"
-            style="@style/Widget.Nam.WordBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:hint="@string/lock_repeat"
-            android:visibility="gone"
-            app:endIconMode="password_toggle">
+                <View
+                    android:id="@+id/lockAccent"
+                    android:layout_width="44dp"
+                    android:layout_height="4dp"
+                    android:layout_marginBottom="16dp"
+                    android:background="@color/lock_gold" />
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/word2"
+                <TextView
+                    android:id="@+id/lockLine"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingMultiplier="1.08"
+                    android:text="@string/lock_line"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="34sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/lockSub"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingMultiplier="1.15"
+                    android:textColor="@color/lock_sub"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/wordBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:layout_marginTop="28dp"
+                    android:background="@drawable/bg_lock_field"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/personIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_marginStart="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_person" />
+
+                    <androidx.appcompat.widget.AppCompatEditText
+                        android:id="@+id/word"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:imeOptions="actionDone"
+                        android:inputType="textPassword"
+                        android:maxLines="1"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="4dp"
+                        android:textColor="#FFFFFFFF"
+                        android:textColorHint="@color/lock_hint"
+                        android:textSize="17sp"
+                        android:theme="@style/ThemeOverlay.Nam.OnBerry" />
+
+                    <ImageButton
+                        android:id="@+id/eyeToggle"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/lock_show_word"
+                        android:src="@drawable/ic_eye_closed" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/word2Box"
+                    android:layout_width="match_parent"
+                    android:layout_height="60dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_lock_field"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/personIcon2"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_marginStart="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_person" />
+
+                    <androidx.appcompat.widget.AppCompatEditText
+                        android:id="@+id/word2"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:hint="@string/lock_repeat"
+                        android:imeOptions="actionDone"
+                        android:inputType="textPassword"
+                        android:maxLines="1"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="18dp"
+                        android:textColor="#FFFFFFFF"
+                        android:textColorHint="@color/lock_hint"
+                        android:textSize="17sp"
+                        android:theme="@style/ThemeOverlay.Nam.OnBerry" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/lockMsg"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:minHeight="20dp"
+                    android:textColor="@color/lock_msg"
+                    android:textSize="14sp" />
+
+                <FrameLayout
+                    android:id="@+id/lockGo"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_lock_pill"
+                    android:clickable="true"
+                    android:contentDescription="@string/lock_go"
+                    android:focusable="true"
+                    android:importantForAccessibility="yes">
+
+                    <TextView
+                        android:id="@+id/lockGoText"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:paddingStart="48dp"
+                        android:paddingEnd="48dp"
+                        android:text="@string/lock_go"
+                        android:textColor="@color/lock_berry_text"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <FrameLayout
+                        android:id="@+id/lockGoCircle"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_gravity="end|center_vertical"
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_lock_circle"
+                        android:clipChildren="true">
+
+                        <ImageView
+                            android:id="@+id/lockArrow"
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_arrow" />
+                    </FrameLayout>
+                </FrameLayout>
+            </LinearLayout>
+
+            <View
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:imeOptions="actionDone"
-                android:inputType="textPassword"
-                android:maxLines="1"
-                android:minHeight="56dp"
-                android:textColor="@color/ink"
-                android:textSize="17sp" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <TextView
-            android:id="@+id/lockMsg"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:minHeight="20dp"
-            android:textColor="@color/danger"
-            android:textSize="14sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/lockGo"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="8dp"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:text="@string/lock_go"
-            android:textAllCaps="false"
-            android:textSize="17sp"
-            app:backgroundTint="@color/accent_fill"
-            app:cornerRadius="14dp" />
-    </LinearLayout>
-</ScrollView>
+                android:layout_height="0dp"
+                android:layout_weight="1.4" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>
