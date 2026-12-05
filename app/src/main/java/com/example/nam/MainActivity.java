@@ -44,7 +44,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -780,7 +780,10 @@ public class MainActivity extends AppCompatActivity {
         TextView t = text(label, 16, R.color.ink, false);
         t.setPadding(dp(12), 0, dp(8), 0);
         row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        MaterialSwitch sw = new MaterialSwitch(this);
+        // SwitchMaterial matches the app's MaterialComponents theme. (MaterialSwitch needs a Material 3
+        // theme: here it tried to draw null on/off text and crashed History on the phone.)
+        SwitchMaterial sw = new SwitchMaterial(this);
+        sw.setShowText(false);
         sw.setChecked(Store.flag(this, key));
         sw.setContentDescription(label);
         sw.setOnCheckedChangeListener((b, on) -> {
