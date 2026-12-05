@@ -125,7 +125,7 @@ public class MainActivity extends AppCompatActivity {
 
     // =================== Today ===================
     private void todayTab(LinearLayout col, CycleLogic.Result r, int t) {
-        col.addView(text("My cycle", 32, R.color.ink, true), lp(0, 0, 0, 14));
+        col.addView(text("Her cycle", 32, R.color.ink, true), lp(0, 0, 0, 14));
         LinearLayout card = card();
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         col.addView(card);
@@ -133,15 +133,15 @@ public class MainActivity extends AppCompatActivity {
         String top, big, sub, status;
         boolean warn = false;
         if (!r.hasData()) {
-            top = "Welcome"; big = "Start"; sub = "Mark your period";
-            status = "Press \"My period started\" when it begins. Add past periods on the Calendar tab.";
+            top = "Welcome"; big = "Start"; sub = "Mark her period";
+            status = "Press \"Her period started\" when it begins. Add past periods on the Calendar tab.";
         } else if (r.inPeriod) {
             CycleLogic.Period p = r.periods.get(r.periods.size() - 1);
             top = "Period"; big = "Day " + (t - p.start + 1); sub = "Cycle day " + r.cycleDay;
-            status = data.open != AppData.NONE ? "Your period is on. Press \"My period ended\" when it stops." : "Today is marked as a period day.";
+            status = data.open != AppData.NONE ? "Her period is on. Press \"Her period ended\" when it stops." : "Today is marked as a period day.";
         } else if (r.late > 0) {
             top = "Cycle day"; big = String.valueOf(r.cycleDay); sub = r.late + (r.late == 1 ? " day late" : " days late");
-            status = "Your period was expected on " + CycleLogic.nice(r.next) + ". Cycles often move by a few days.";
+            status = "Her period was expected on " + CycleLogic.nice(r.next) + ". Cycles often move by a few days.";
             warn = true;
         } else {
             int n = r.next - t;
@@ -165,7 +165,7 @@ public class MainActivity extends AppCompatActivity {
         TextView st = center(text(status, 15, warn ? R.color.berry : R.color.mute, warn));
         card.addView(st, lp(0, 12, 0, 16));
 
-        MaterialButton main = mainButton(data.open != AppData.NONE ? "My period ended" : "My period started");
+        MaterialButton main = mainButton(data.open != AppData.NONE ? "Her period ended" : "Her period started");
         main.setOnClickListener(v -> {
             String err = CycleLogic.startOrEnd(data, pickDay, CycleLogic.today());
             if (err != null) { flash = err; render(); return; }
@@ -188,10 +188,10 @@ public class MainActivity extends AppCompatActivity {
         log.setOnClickListener(v -> openDay(CycleLogic.today()));
         card.addView(log, lp(0, 4, 0, 0));
 
-        col.addView(text("Your numbers", 22, R.color.ink, true), lp(0, 26, 0, 10));
+        col.addView(text("Her numbers", 22, R.color.ink, true), lp(0, 26, 0, 10));
         String[][] items = {
-                {r.avgCycle + " days", "Average cycle" + (r.cycles.isEmpty() ? " (your setting)" : "")},
-                {r.avgPeriod + " days", "Average period" + (r.doneCount == 0 ? " (your setting)" : "")},
+                {r.avgCycle + " days", "Average cycle" + (r.cycles.isEmpty() ? " (default setting)" : "")},
+                {r.avgPeriod + " days", "Average period" + (r.doneCount == 0 ? " (default setting)" : "")},
                 {r.hasData() ? (r.late > 0 ? r.late + " days late" : CycleLogic.nice(r.next)) : "–", "Next period"},
                 {r.cycles.isEmpty() ? "–" : CycleLogic.min(r.cycles) + "–" + CycleLogic.max(r.cycles), "Shortest to longest cycle"}};
         for (int i = 0; i < 4; i += 2) {
@@ -200,9 +200,9 @@ public class MainActivity extends AppCompatActivity {
             row.addView(stat(items[i + 1]), weight(5, 0, 0, 10));
             col.addView(row);
         }
-        col.addView(text(r.periods.isEmpty() ? "Log a few periods and your averages will show here."
+        col.addView(text(r.periods.isEmpty() ? "Log a few periods and her averages will show here."
                 : "Based on " + r.periods.size() + " logged period" + (r.periods.size() > 1 ? "s" : "")
-                + ". Averages use your last 6 cycles. Predictions get better as you log more.", 14, R.color.mute, false));
+                + ". Averages use her last 6 cycles. Predictions get better as you log more.", 14, R.color.mute, false));
     }
 
     private View stat(String[] s) {
@@ -305,7 +305,7 @@ public class MainActivity extends AppCompatActivity {
                 changed();
             }));
         }
-        col.addView(label("How I feel in my body"));
+        col.addView(label("How she feels"));
         col.addView(chips(SYM, cur == null ? null : new ArrayList<>(cur.symptoms), true, (v, on) -> {
             DayLog l = data.logFor(day);
             if (on) l.symptoms.add(v); else l.symptoms.remove(v);
@@ -413,7 +413,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         col.addView(text("Settings", 22, R.color.ink, true), lp(0, 28, 0, 4));
-        col.addView(text("Used until you have logged two or more periods.", 14, R.color.mute, false));
+        col.addView(text("Used until two or more periods have been logged.", 14, R.color.mute, false));
         col.addView(stepper("Usual cycle length", data.cyc, 15, 60, v -> { data.cyc = v; changed(); }));
         col.addView(stepper("Usual period length", data.per, 1, 14, v -> { data.per = v; changed(); }));
         MaterialButton word = outlineButton("Change my secret word");
@@ -440,7 +440,7 @@ public class MainActivity extends AppCompatActivity {
         col.addView(share, lp(0, 10, 0, 0));
         col.addView(load, lp(0, 4, 0, 0));
         col.addView(wipe, lp(0, 4, 0, 0));
-        col.addView(text("Predictions are simple averages from your own history. They can be wrong. This app is not a birth control method or medical advice.", 13, R.color.mute, false), lp(0, 24, 0, 0));
+        col.addView(text("Predictions are simple averages from her own history. They can be wrong. This app is not a birth control method or medical advice.", 13, R.color.mute, false), lp(0, 24, 0, 0));
     }
 
     private void loadBackup() {
