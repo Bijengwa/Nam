@@ -3,7 +3,9 @@ package com.example.nam;
 import android.content.Context;
 import android.text.format.DateFormat;
 
+import java.util.GregorianCalendar;
 import java.util.Locale;
+import java.util.TimeZone;
 
 /** One entry in the private "Intimacy" log: a day, a time of day, and optional details. */
 public final class Encounter {
@@ -15,12 +17,48 @@ public final class Encounter {
     public int minute;    // minutes after midnight, 0..1439
     public int prot = PROT_NONE;
     public String note;
+    /** Offset from UTC (in minutes) of the phone's time zone when the entry was made, e.g. 180 for UTC+03:00. */
+    public int tzMin;
 
     public Encounter(int day, int minute, int prot, String note) {
         this.day = day;
         this.minute = Math.max(0, Math.min(1439, minute));
         this.prot = prot;
         this.note = note;
+        stampZone();
+    }
+
+    /**
+     * Remember which time zone the day and time were typed in, so the entry always means one exact
+     * moment (see epochMillis). Day and minute stay the wall-clock time the person typed.
+     */
+    public void stampZone() {
+        java.util.Calendar u = CycleLogic.cal(day);
+        TimeZone z = TimeZone.getDefault();
+        GregorianCalendar g = new GregorianCalendar(z);
+        g.clear();
+        g.set(u.get(java.util.Calendar.YEAR), u.get(java.util.Calendar.MONTH), u.get(java.util.Calendar.DAY_OF_MONTH), minute / 60, minute % 60);
+        tzMin = z.getOffset(g.getTimeInMillis()) / 60000;
+    }
+
+    /** The exact moment, in milliseconds since 1 Jan 1970 UTC. */
+    public long epochMillis() { return day * 86_400_000L + minute * 60_000L - tzMin * 60_000L; }
+
+    /** ISO 8601 with its offset, e.g. 2026-12-05T21:30:00+03:00. */
+    public String isoWithOffset() {
+        int a = Math.abs(tzMin);
+        return CycleLogic.iso(day) + "T" + saveTime(minute) + ":00" + (tzMin < 0 ? "-" : "+")
+                + String.format(Locale.ENGLISH, "%02d:%02d", a / 60, a % 60);
+    }
+
+    /** Reads the offset out of "...+03:00" or "...Z". Returns Integer.MIN_VALUE if there is none. */
+    public static int parseOffset(String iso) {
+        if (iso == null) return Integer.MIN_VALUE;
+        if (iso.endsWith("Z")) return 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([+-])(\\d\\d):(\\d\\d)$").matcher(iso);
+        if (!m.find()) return Integer.MIN_VALUE;
+        int v = Integer.parseInt(m.group(2)) * 60 + Integer.parseInt(m.group(3));
+        return m.group(1).equals("-") ? -v : v;
     }
 
     /** Sort key: later entries have a bigger number. */

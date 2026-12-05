@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.text.Editable;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.text.format.DateFormat;
 import android.text.TextWatcher;
@@ -506,28 +507,43 @@ public class MainActivity extends AppCompatActivity {
         col.addView(label("Note (optional)"));
         EditText note = input("Anything you want to remember", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         note.setMinLines(2);
+        note.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
         note.setGravity(Gravity.TOP);
         if (existing != null && existing.note != null) note.setText(existing.note);
         col.addView(note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         MaterialButton save = mainButton("Save");
-        save.setOnClickListener(v -> {
-            if (day[0] == CycleLogic.today() && minute[0] > Calendar.getInstance().get(Calendar.HOUR_OF_DAY) * 60 + Calendar.getInstance().get(Calendar.MINUTE)) {
-                Toast.makeText(this, "That time has not happened yet.", Toast.LENGTH_SHORT).show();
-                return;
-            }
+        Runnable doSave = () -> {
             String n = note.getText().toString().trim();
             if (existing == null) {
                 data.enc.add(new Encounter(day[0], minute[0], prot[0], n.isEmpty() ? null : n));
             } else {
+                boolean moved = existing.day != day[0] || existing.minute != minute[0];
                 existing.day = day[0];
                 existing.minute = minute[0];
                 existing.prot = prot[0];
                 existing.note = n.isEmpty() ? null : n;
+                if (moved) existing.stampZone();
             }
             data.sortEnc();
             Store.save(this);
             sheet.dismiss();
+        };
+        save.setOnClickListener(v -> {
+            // Checks before saving: the date and time always exist (the pickers start on a real value).
+            Calendar nowC = Calendar.getInstance();
+            boolean future = day[0] > CycleLogic.today()
+                    || (day[0] == CycleLogic.today() && minute[0] > nowC.get(Calendar.HOUR_OF_DAY) * 60 + nowC.get(Calendar.MINUTE));
+            boolean twin = false;
+            for (Encounter o : data.enc) if (o != existing && o.day == day[0] && o.minute == minute[0]) twin = true;
+            if (!future && !twin) { doSave.run(); return; }
+            new AlertDialog.Builder(this)
+                    .setTitle(future ? "That time is in the future" : "Already logged")
+                    .setMessage(future ? "This date and time have not happened yet. Save it anyway?"
+                            : "There is already an entry at exactly this date and time. Save another one?")
+                    .setNegativeButton("Go back", null)
+                    .setPositiveButton("Save anyway", (d, x) -> doSave.run())
+                    .show();
         });
         col.addView(save, weightless(0, 18, 0, 0, dp(52)));
         if (existing != null) {

@@ -90,6 +90,9 @@ public final class AppData {
                 JSONObject j = new JSONObject();
                 j.put("d", CycleLogic.iso(e.day));
                 j.put("t", Encounter.saveTime(e.minute));
+                j.put("tz", e.tzMin);                    // offset in minutes of the zone the time was typed in
+                j.put("at", e.isoWithOffset());          // the same moment as ISO 8601 with offset
+                j.put("ms", e.epochMillis());            // and as milliseconds since 1970 (UTC)
                 if (e.prot != Encounter.PROT_NONE) j.put("prot", e.prot == Encounter.PROT_YES ? "y" : "n");
                 if (e.hasNote()) j.put("note", e.note);
                 ia.put(j);
@@ -143,7 +146,10 @@ public final class AppData {
                 String pr = j.optString("prot", "");
                 int prot = pr.equals("y") ? Encounter.PROT_YES : pr.equals("n") ? Encounter.PROT_NO : Encounter.PROT_NONE;
                 String note = j.has("note") ? j.optString("note") : null;
-                d.enc.add(new Encounter(day, min, prot, note));
+                Encounter en = new Encounter(day, min, prot, note); // stamped with this phone's zone...
+                int tz = j.has("tz") ? j.optInt("tz", Integer.MIN_VALUE) : Encounter.parseOffset(j.optString("at", null));
+                if (tz != Integer.MIN_VALUE && Math.abs(tz) <= 18 * 60) en.tzMin = tz; // ...unless the data says otherwise
+                d.enc.add(en);
             }
             d.sortEnc();
         }
