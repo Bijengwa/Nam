@@ -13,7 +13,6 @@ import androidx.core.content.ContextCompat;
 
 import java.util.Calendar;
 import java.util.Map;
-import java.util.Set;
 
 /** A drawn month grid (Monday first). Tap a day to choose it. */
 public class MonthView extends View {
@@ -31,7 +30,7 @@ public class MonthView extends View {
     private int firstCell, month, today, selected = AppData.NONE;
     private CycleLogic.Result r;
     private Map<Integer, DayLog> logs;
-    private Set<Integer> intimDays;
+    private Map<Integer, Integer> intimNights;
     private final Path heart = new Path();
     private OnDay listener;
 
@@ -59,14 +58,14 @@ public class MonthView extends View {
     }
 
     /** firstOfMonth: the day number of the 1st of the month to show. */
-    public void show(int firstOfMonth, CycleLogic.Result result, Map<Integer, DayLog> dayLogs, Set<Integer> intim, int t, int sel) {
+    public void show(int firstOfMonth, CycleLogic.Result result, Map<Integer, DayLog> dayLogs, Map<Integer, Integer> intim, int t, int sel) {
         Calendar cal = CycleLogic.cal(firstOfMonth);
         month = cal.get(Calendar.MONTH);
         int dow = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7; // Monday = 0
         firstCell = firstOfMonth - dow;
         r = result;
         logs = dayLogs;
-        intimDays = intim;
+        intimNights = intim;
         today = t;
         selected = sel;
         invalidate();
@@ -133,10 +132,21 @@ public class MonthView extends View {
                 fill.setColor(color); fill.setAlpha(alpha);
                 c.drawCircle(cx, cy + rad * 0.62f, 2.5f * dp, fill);
             }
-            if (intimDays != null && intimDays.contains(day)) {
-                // a tiny heart in the top-right corner of the day
+            Integer times = intimNights == null ? null : intimNights.get(day);
+            if (times != null) {
+                // a tiny heart in the top-right corner of the night's day; with several times, the number too
                 fill.setColor(isP ? cWhite : cBerry); fill.setAlpha(alpha);
                 drawHeart(c, cx + rad * 0.72f, cy - rad * 0.62f, 2.6f * dp);
+                if (times > 1) {
+                    float old = txt.getTextSize();
+                    txt.setTextSize(9 * getResources().getDisplayMetrics().scaledDensity);
+                    txt.setColor(isP ? cWhite : cBerry);
+                    txt.setAlpha(alpha);
+                    txt.setFakeBoldText(true);
+                    c.drawText(String.valueOf(times), cx - rad * 0.72f, cy - rad * 0.38f, txt);
+                    txt.setFakeBoldText(false);
+                    txt.setTextSize(old);
+                }
             }
         }
     }

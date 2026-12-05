@@ -82,6 +82,22 @@ public final class Encounter {
         return m.group(1).equals("-") ? -v : v;
     }
 
+    /** Entries before this time (06:00) belong to the night that started the evening before. */
+    public static final int NIGHT_ENDS = 6 * 60;
+
+    /** The night this entry counts toward: 01:30 on Saturday is still Friday night. */
+    public int night() { return minute < NIGHT_ENDS ? day - 1 : day; }
+
+    /** True when the entry is after midnight but still counts toward the evening before. */
+    public boolean afterMidnight() { return minute < NIGHT_ENDS; }
+
+    /** "1st", "2nd", "3rd", "4th", ... */
+    public static String ordinal(int n) {
+        int t = n % 100;
+        String suf = t >= 11 && t <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th";
+        return n + suf;
+    }
+
     /** Sort key: later entries have a bigger number. */
     public long key() { return day * 1440L + minute; }
 

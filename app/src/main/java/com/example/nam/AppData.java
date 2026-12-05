@@ -53,10 +53,40 @@ public final class AppData {
         return out;
     }
 
-    public java.util.Set<Integer> encDays() {
-        java.util.Set<Integer> out = new java.util.HashSet<>();
-        for (Encounter e : enc) out.add(e.day);
+    /** Entries of one night (evening plus the hours after midnight until 06:00), in order. */
+    public List<Encounter> encOnNight(int night) {
+        List<Encounter> out = new ArrayList<>();
+        for (Encounter e : enc) if (e.night() == night) out.add(e);
+        Collections.sort(out, (a, b) -> Long.compare(a.key(), b.key()));
         return out;
+    }
+
+    /** Night -> how many entries, for the calendar. */
+    public Map<Integer, Integer> nightCounts() {
+        Map<Integer, Integer> out = new HashMap<>();
+        for (Encounter e : enc) out.merge(e.night(), 1, Integer::sum);
+        return out;
+    }
+
+    /** Nights with entries, newest first, each with its entries in order. */
+    public List<List<Encounter>> nightsNewestFirst() {
+        java.util.TreeMap<Integer, List<Encounter>> m = new java.util.TreeMap<>(Collections.reverseOrder());
+        for (Encounter e : enc) {
+            List<Encounter> l = m.get(e.night());
+            if (l == null) { l = new ArrayList<>(); m.put(e.night(), l); }
+            l.add(e);
+        }
+        List<List<Encounter>> out = new ArrayList<>();
+        for (List<Encounter> l : m.values()) {
+            Collections.sort(l, (a, b) -> Long.compare(a.key(), b.key()));
+            out.add(l);
+        }
+        return out;
+    }
+
+    /** 1 for the first entry of its night, 2 for the second, ... */
+    public int nthInNight(Encounter e) {
+        return encOnNight(e.night()).indexOf(e) + 1;
     }
 
     public void clearAll() {

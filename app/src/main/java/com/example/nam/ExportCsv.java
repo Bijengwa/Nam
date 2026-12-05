@@ -75,6 +75,7 @@ public final class ExportCsv {
         row(b, "usual_period_days_setting", String.valueOf(d.per));
         row(b, "next_period_expected", r.hasData() ? CycleLogic.iso(r.next) : "");
         row(b, "intimacy_entries", String.valueOf(d.enc.size()));
+        row(b, "intimacy_nights", String.valueOf(d.nightCounts().size()));
         row(b, "habit_days", String.valueOf(d.logs.size()));
         row(b, "note", "Fertile-window values are estimates from averages. They are not a birth control method.");
         return b.toString();
@@ -96,7 +97,7 @@ public final class ExportCsv {
         CycleLogic.Result r = CycleLogic.calc(d, today);
         StringBuilder b = new StringBuilder(BOM);
         row(b, "date", "time", "utc_offset", "datetime_iso8601", "epoch_ms", "protection", "pulled_out",
-                "she_took", "she_took_details", "fertile_window_estimate", "note");
+                "she_took", "she_took_details", "fertile_window_estimate", "note", "night_date", "nth_in_night", "times_that_night");
         List<Encounter> list = new ArrayList<>(d.enc);
         Collections.sort(list, (x, y) -> Long.compare(x.key(), y.key()));
         for (Encounter e : list) {
@@ -107,7 +108,9 @@ public final class ExportCsv {
             row(b, CycleLogic.iso(e.day), Encounter.saveTime(e.minute), off, e.isoWithOffset(), String.valueOf(e.epochMillis()),
                     e.protText() == null ? "" : e.protText(), e.pullText() == null ? "" : e.pullText(),
                     took, e.med == Encounter.MED_OTHER && e.medText != null ? safe(e.medText) : "",
-                    CycleLogic.inFertileWindow(r, e.day) ? "yes" : "no", e.hasNote() ? safe(e.note.trim()) : "");
+                    CycleLogic.inFertileWindow(r, e.day) ? "yes" : "no", e.hasNote() ? safe(e.note.trim()) : "",
+                    // times after midnight and before 06:00 belong to the night before
+                    CycleLogic.iso(e.night()), String.valueOf(d.nthInNight(e)), String.valueOf(d.encOnNight(e.night()).size()));
         }
         return b.toString();
     }

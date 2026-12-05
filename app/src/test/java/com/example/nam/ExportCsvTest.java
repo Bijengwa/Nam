@@ -28,9 +28,9 @@ public class ExportCsvTest {
         d.enc.add(e);
         String csv = ExportCsv.intimacy(d, S + 1);
         String[] lines = csv.replace("\uFEFF", "").split("\r\n");
-        assertEquals("date,time,utc_offset,datetime_iso8601,epoch_ms,protection,pulled_out,she_took,she_took_details,fertile_window_estimate,note", lines[0]);
+        assertEquals("date,time,utc_offset,datetime_iso8601,epoch_ms,protection,pulled_out,she_took,she_took_details,fertile_window_estimate,note,night_date,nth_in_night,times_that_night", lines[0]);
         assertTrue(lines[1], lines[1].startsWith("2026-01-01,21:30,+03:00,2026-01-01T21:30:00+03:00," + e.epochMillis()
-                + ",Unprotected,Yes,Other,herbal,no,\"late, \"\"quiet\"\"\""));
+                + ",Unprotected,Yes,Other,herbal,no,\"late, \"\"quiet\"\"\",2026-01-01,1,1"));
     }
 
     @Test
@@ -60,5 +60,29 @@ public class ExportCsvTest {
         org.junit.Assert.assertTrue(names.contains("Amina/periods.csv"));
         org.junit.Assert.assertTrue(names.contains("Neema_N/intimacy.csv"));
         org.junit.Assert.assertTrue(names.contains("Amina_2/habits.csv"));
+    }
+
+    @Test
+    public void timesAfterMidnightCountTowardTheNightBefore() {
+        AppData d = new AppData();
+        d.enc.add(new Encounter(S, 22 * 60, Encounter.PROT_YES, null));          // Thu 22:00
+        d.enc.add(new Encounter(S + 1, 60 + 30, Encounter.PROT_NONE, null));     // Fri 01:30 -> Thu night
+        d.enc.add(new Encounter(S + 1, 5 * 60 + 59, Encounter.PROT_NONE, null)); // Fri 05:59 -> Thu night
+        d.enc.add(new Encounter(S + 1, 6 * 60, Encounter.PROT_NONE, null));      // Fri 06:00 -> Fri
+        d.sortEnc();
+        assertEquals(3, (int) d.nightCounts().get(S));
+        assertEquals(1, (int) d.nightCounts().get(S + 1));
+        assertEquals(2, d.nightsNewestFirst().size());
+        assertEquals(S + 1, d.nightsNewestFirst().get(0).get(0).night());
+        String[] lines = ExportCsv.intimacy(d, S + 2).replace("\uFEFF", "").split("\r\n");
+        assertTrue(lines[2], lines[2].startsWith("2026-01-02,01:30,"));
+        assertTrue(lines[2], lines[2].endsWith(",2026-01-01,2,3"));
+        assertTrue(lines[3], lines[3].endsWith(",2026-01-01,3,3"));
+        assertTrue(lines[4], lines[4].endsWith(",2026-01-02,1,1"));
+        assertEquals("1st", Encounter.ordinal(1));
+        assertEquals("2nd", Encounter.ordinal(2));
+        assertEquals("3rd", Encounter.ordinal(3));
+        assertEquals("11th", Encounter.ordinal(11));
+        assertEquals("22nd", Encounter.ordinal(22));
     }
 }

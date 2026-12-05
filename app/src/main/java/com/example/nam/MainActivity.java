@@ -324,7 +324,7 @@ public class MainActivity extends AppCompatActivity {
         card.addView(head, lp(0, 0, 0, Ui.GAP));
 
         MonthView mv = new MonthView(this);
-        mv.show(monthFirst, r, data.logs, data.encDays(), t, selected);
+        mv.show(monthFirst, r, data.logs, data.nightCounts(), t, selected);
         mv.setOnDay(day -> { selected = day; render(); openDay(day); });
         card.addView(mv);
 
@@ -460,9 +460,10 @@ public class MainActivity extends AppCompatActivity {
         });
         col.addView(note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         if (day <= t) {
-            col.addView(Ui.header(this, "Intimacy"));
+            List<Encounter> night = data.encOnNight(day);
+            col.addView(Ui.header(this, night.size() > 1 ? "Intimacy · that night " + night.size() + " times" : "Intimacy · that night"));
             LinearLayout g = Ui.group(this);
-            addEntryList(g, data.encOn(day), CycleLogic.calc(data, t), false, e -> { sheet.dismiss(); entrySheet(e, day, () -> openDay(day)); });
+            addNight(g, night, CycleLogic.calc(data, t), e -> { sheet.dismiss(); entrySheet(e, e.day, () -> openDay(day)); });
             LinearLayout add = Ui.actionRow(this, "♥  Add entry", R.color.berry);
             Ui.tappable(add, v -> { sheet.dismiss(); entrySheet(null, day, () -> openDay(day)); });
             Ui.add(g, add);
@@ -527,9 +528,13 @@ public class MainActivity extends AppCompatActivity {
             Ui.tappable(row, v -> pendingSheet());
             Ui.add(g, row);
         }
-        List<Encounter> today = data.encOn(t);
+        // tonight: from the evening until 06:00 the next morning
+        Calendar clock = Calendar.getInstance();
+        int tonight = clock.get(Calendar.HOUR_OF_DAY) * 60 + clock.get(Calendar.MINUTE) < Encounter.NIGHT_ENDS ? t - 1 : t;
+        List<Encounter> today = data.encOnNight(tonight);
         if (!today.isEmpty()) {
-            addEntryList(g, today, r, false, e -> entrySheet(e, e.day, null));
+            if (today.size() > 1) Ui.add(g, Ui.row(this, "Tonight", today.size() + " times", false));
+            addNight(g, today, r, e -> entrySheet(e, e.day, null));
         } else if (!data.enc.isEmpty()) {
             Encounter last = data.encNewestFirst().get(0);
             Ui.add(g, Ui.row(this, "Last entry", CycleLogic.nice(last.day) + ", " + Encounter.timeText(this, last.minute), false));
@@ -569,9 +574,25 @@ public class MainActivity extends AppCompatActivity {
         sheet.show();
     }
 
+    /** The entries of one night, labelled "1st · 10:15 PM", "2nd · 1:05 AM (after midnight)". */
+    private void addNight(LinearLayout group, List<Encounter> night, CycleLogic.Result r, OnEntry cb) {
+        for (int i = 0; i < night.size(); i++) {
+            Encounter e = night.get(i);
+            String time = Encounter.timeText(this, e.minute) + (e.afterMidnight() ? " (after midnight)" : "");
+            addEntryRow(group, e, r, night.size() > 1 ? Encounter.ordinal(i + 1) + " · " + time : time, cb);
+        }
+    }
+
     /** Rows for a list of entries, added to a group. Entries in the estimated fertile window get a tag. */
     private void addEntryList(LinearLayout group, List<Encounter> list, CycleLogic.Result r, boolean withDate, OnEntry cb) {
         for (Encounter e : list) {
+            String time = Encounter.timeText(this, e.minute);
+            addEntryRow(group, e, r, withDate ? CycleLogic.weekdayYear(e.day) + " · " + time : time, cb);
+        }
+    }
+
+    private void addEntryRow(LinearLayout group, Encounter e, CycleLogic.Result r, String title, OnEntry cb) {
+        {
             boolean fert = CycleLogic.inFertileWindow(r, e.day);
             boolean risky = fert && e.prot != Encounter.PROT_YES;
             LinearLayout row = new LinearLayout(this);
@@ -579,8 +600,7 @@ public class MainActivity extends AppCompatActivity {
             row.setMinimumHeight(dp(Ui.ROW_MIN + 8));
             row.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 4), dp(Ui.SIDE), dp(Ui.GAP + 4));
             LinearLayout left = column();
-            String time = Encounter.timeText(this, e.minute);
-            left.addView(Ui.text(this, withDate ? CycleLogic.weekdayYear(e.day) + " · " + time : time, 17, R.color.ink, Ui.REGULAR));
+            left.addView(Ui.text(this, title, 17, R.color.ink, Ui.REGULAR));
             List<String> bits = new ArrayList<>();
             if (e.pending) bits.add("Details pending");
             if (e.protText() != null) bits.add(e.protText());
@@ -602,7 +622,7 @@ public class MainActivity extends AppCompatActivity {
                 row.addView(pill, pl);
             }
             row.addView(Ui.chevron(this));
-            row.setContentDescription("Entry at " + time + (fert ? ", in the fertile window" : ""));
+            row.setContentDescription("Entry " + title + (fert ? ", in the fertile window" : ""));
             Ui.tappable(row, v -> cb.on(e));
             Ui.add(group, row);
         }
@@ -835,13 +855,25 @@ public class MainActivity extends AppCompatActivity {
         col.addView(Ui.header(this, "Intimacy"));
         LinearLayout ig = Ui.group(this);
         List<Encounter> all = data.encNewestFirst();
-        addEntryList(ig, all, r, true, e -> entrySheet(e, e.day, null));
+        List<List<Encounter>> nights = data.nightsNewestFirst();
+        for (List<Encounter> night : nights) {
+            // one heading per night ("Fri, 4 Dec 2026 · 3 times"), then each time in order
+            int n = night.get(0).night();
+            LinearLayout head = new LinearLayout(this);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 4), dp(Ui.SIDE), night.size() > 1 ? dp(2) : dp(Ui.GAP));
+            head.addView(Ui.text(this, CycleLogic.weekdayYear(n), 17, R.color.ink, Ui.MEDIUM), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            head.addView(Ui.text(this, night.size() == 1 ? "1 time" : night.size() + " times", 15, R.color.mute, Ui.REGULAR));
+            Ui.add(ig, head);
+            addNight(ig, night, r, e -> entrySheet(e, e.day, null));
+        }
         LinearLayout addIn = Ui.actionRow(this, "♥  Add entry", R.color.berry);
         Ui.tappable(addIn, v -> entrySheet(null, CycleLogic.today(), null));
         Ui.add(ig, addIn);
         col.addView(ig);
         col.addView(Ui.footer(this, all.isEmpty() ? "Nothing logged yet."
-                : all.size() + (all.size() == 1 ? " entry" : " entries") + ", newest first. Tagged entries fall in the estimated fertile window."));
+                : all.size() + (all.size() == 1 ? " entry" : " entries") + " on " + nights.size() + (nights.size() == 1 ? " night" : " nights")
+                        + ", newest first. Times after midnight and before 06:00 count toward the night before. Tagged entries fall in the estimated fertile window."));
 
         // ----- account and sharing
         col.addView(Ui.header(this, "Account"));
