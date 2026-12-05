@@ -53,6 +53,9 @@ import java.util.List;
 public class MainActivity extends AppCompatActivity {
     private static final String[] FLOW = {"Spotting", "Light", "Medium", "Heavy"};
     private static final String[] SYM = {"Cramps", "Headache", "Back pain", "Bloating", "Tender breasts", "Acne", "Tired", "Nausea", "Cravings", "Trouble sleeping"};
+    private static final String[] SLEEP = {"Under 5 h", "5–6 h", "7–8 h", "9+ h"};
+    private static final String[] ALCOHOL = {"None", "1–2 drinks", "3+ drinks"};
+    private static final String[] EXERCISE = {"None", "Light", "Moderate", "Intense"};
     private static final String[] MOOD = {"Happy", "Calm", "Sad", "Angry", "Anxious", "Moody"};
     /** Ask for the word again after the app was away this long. */
     private static final long RELOCK_MS = 60_000;
@@ -298,7 +301,7 @@ public class MainActivity extends AppCompatActivity {
         return c;
     }
 
-    /** The day sheet: period day on/off, flow, symptoms, mood, note. */
+    /** The day sheet: period day on/off, flow, symptoms, mood, sleep, alcohol, exercise, note, intimacy. */
     private void openDay(int day) {
         int t = CycleLogic.today();
         selected = day;
@@ -344,6 +347,24 @@ public class MainActivity extends AppCompatActivity {
         col.addView(chips(MOOD, cur == null ? null : Collections.singletonList(cur.mood), false, (v, on) -> {
             DayLog l = data.logFor(day);
             l.mood = on ? v : null;
+            data.cleanLog(day);
+            changed();
+        }));
+        col.addView(label("Sleep"));
+        col.addView(chips(SLEEP, cur == null ? null : Collections.singletonList(cur.sleep), false, (v, on) -> {
+            data.logFor(day).sleep = on ? v : null;
+            data.cleanLog(day);
+            changed();
+        }));
+        col.addView(label("Alcohol"));
+        col.addView(chips(ALCOHOL, cur == null ? null : Collections.singletonList(cur.alcohol), false, (v, on) -> {
+            data.logFor(day).alcohol = on ? v : null;
+            data.cleanLog(day);
+            changed();
+        }));
+        col.addView(label("Exercise"));
+        col.addView(chips(EXERCISE, cur == null ? null : Collections.singletonList(cur.exercise), false, (v, on) -> {
+            data.logFor(day).exercise = on ? v : null;
             data.cleanLog(day);
             changed();
         }));
@@ -650,6 +671,36 @@ public class MainActivity extends AppCompatActivity {
             View line = new View(this);
             line.setBackgroundColor(color(R.color.line));
             col.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+        }
+
+        col.addView(text("Her habits", 22, R.color.ink, true), lp(0, 28, 0, 4));
+        List<Integer> logged = new ArrayList<>(data.logs.keySet());
+        Collections.sort(logged, Collections.reverseOrder());
+        if (logged.isEmpty()) {
+            col.addView(text("Nothing logged yet. Tap a day on the Calendar to log mood, symptoms, sleep, alcohol, exercise or a note.", 14, R.color.mute, false));
+        } else {
+            col.addView(text("Newest first. Tap a day to see or change it.", 14, R.color.mute, false), lp(0, 0, 0, 8));
+            for (int day : logged) {
+                DayLog l = data.logs.get(day);
+                LinearLayout row = column();
+                GradientDrawable g = rounded(R.color.card, 14);
+                g.setStroke(dp(1), color(R.color.line));
+                row.setBackground(g);
+                row.setPadding(dp(14), dp(10), dp(14), dp(10));
+                row.addView(text(CycleLogic.weekdayYear(day), 16, R.color.ink, true));
+                List<String> bits = new ArrayList<>();
+                if (l.flow != null) bits.add("Flow: " + l.flow);
+                if (l.mood != null) bits.add("Mood: " + l.mood);
+                if (!l.symptoms.isEmpty()) bits.add(android.text.TextUtils.join(", ", l.symptoms));
+                if (l.sleep != null) bits.add("Sleep: " + l.sleep);
+                if (l.alcohol != null) bits.add("Alcohol: " + l.alcohol);
+                if (l.exercise != null) bits.add("Exercise: " + l.exercise);
+                if (!bits.isEmpty()) row.addView(text(android.text.TextUtils.join(" · ", bits), 13, R.color.mute, false));
+                if (l.note != null && !l.note.trim().isEmpty()) row.addView(text(l.note.trim(), 14, R.color.mute, false));
+                row.setClickable(true);
+                row.setOnClickListener(v -> openDay(day));
+                col.addView(row, lp(0, 0, 0, 8));
+            }
         }
 
         col.addView(text("Intimacy ♥", 22, R.color.ink, true), lp(0, 28, 0, 4));

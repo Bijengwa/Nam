@@ -81,6 +81,9 @@ public final class AppData {
                 if (l.flow != null) j.put("flow", l.flow);
                 if (l.mood != null) j.put("mood", l.mood);
                 if (l.note != null && !l.note.trim().isEmpty()) j.put("note", l.note);
+                if (l.sleep != null) j.put("sleep", l.sleep);
+                if (l.alcohol != null) j.put("alcohol", l.alcohol);
+                if (l.exercise != null) j.put("exercise", l.exercise);
                 if (!l.symptoms.isEmpty()) j.put("sym", new JSONArray(l.symptoms));
                 lo.put(CycleLogic.iso(e.getKey()), j);
             }
@@ -135,6 +138,9 @@ public final class AppData {
                 l.flow = j.has("flow") ? j.optString("flow") : null;
                 l.mood = j.has("mood") ? j.optString("mood") : null;
                 l.note = j.has("note") ? j.optString("note") : null;
+                l.sleep = j.has("sleep") ? j.optString("sleep") : null;
+                l.alcohol = j.has("alcohol") ? j.optString("alcohol") : null;
+                l.exercise = j.has("exercise") ? j.optString("exercise") : null;
                 JSONArray sy = j.optJSONArray("sym");
                 if (sy != null) for (int i = 0; i < sy.length(); i++) l.symptoms.add(sy.optString(i));
                 if (!l.isEmpty()) d.logs.put(day, l);
