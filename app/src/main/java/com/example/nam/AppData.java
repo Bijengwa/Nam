@@ -94,6 +94,12 @@ public final class AppData {
                 j.put("at", e.isoWithOffset());          // the same moment as ISO 8601 with offset
                 j.put("ms", e.epochMillis());            // and as milliseconds since 1970 (UTC)
                 if (e.prot != Encounter.PROT_NONE) j.put("prot", e.prot == Encounter.PROT_YES ? "y" : "n");
+                if (e.pull != Encounter.PULL_NONE) j.put("pull", e.pull == Encounter.PULL_YES ? "y" : e.pull == Encounter.PULL_NO ? "n" : "na");
+                if (e.med != Encounter.MED_NONE) {
+                    j.put("med", e.med == Encounter.MED_NOTHING ? "none" : e.med == Encounter.MED_DAILY ? "daily"
+                            : e.med == Encounter.MED_EMERGENCY ? "emergency" : "other");
+                    if (e.med == Encounter.MED_OTHER && e.medText != null && !e.medText.trim().isEmpty()) j.put("medtxt", e.medText.trim());
+                }
                 if (e.hasNote()) j.put("note", e.note);
                 ia.put(j);
             }
@@ -149,6 +155,11 @@ public final class AppData {
                 Encounter en = new Encounter(day, min, prot, note); // stamped with this phone's zone...
                 int tz = j.has("tz") ? j.optInt("tz", Integer.MIN_VALUE) : Encounter.parseOffset(j.optString("at", null));
                 if (tz != Integer.MIN_VALUE && Math.abs(tz) <= 18 * 60) en.tzMin = tz; // ...unless the data says otherwise
+                String pu = j.optString("pull", ""), me = j.optString("med", "");
+                en.pull = pu.equals("y") ? Encounter.PULL_YES : pu.equals("n") ? Encounter.PULL_NO : pu.equals("na") ? Encounter.PULL_NA : Encounter.PULL_NONE;
+                en.med = me.equals("none") ? Encounter.MED_NOTHING : me.equals("daily") ? Encounter.MED_DAILY
+                        : me.equals("emergency") ? Encounter.MED_EMERGENCY : me.equals("other") ? Encounter.MED_OTHER : Encounter.MED_NONE;
+                en.medText = j.has("medtxt") ? j.optString("medtxt") : null;
                 d.enc.add(en);
             }
             d.sortEnc();

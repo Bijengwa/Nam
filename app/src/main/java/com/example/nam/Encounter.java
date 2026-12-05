@@ -16,6 +16,20 @@ public final class Encounter {
     public int day;       // same day numbers as everything else (CycleLogic)
     public int minute;    // minutes after midnight, 0..1439
     public int prot = PROT_NONE;
+
+    public static final int PULL_NONE = 0;   // not said
+    public static final int PULL_YES = 1;    // pulled out
+    public static final int PULL_NO = 2;     // did not pull out
+    public static final int PULL_NA = 3;     // not applicable
+    public int pull = PULL_NONE;
+
+    public static final int MED_NONE = 0;       // not said
+    public static final int MED_NOTHING = 1;    // she took nothing
+    public static final int MED_DAILY = 2;      // daily pill
+    public static final int MED_EMERGENCY = 3;  // emergency pill
+    public static final int MED_OTHER = 4;      // something else, see medText
+    public int med = MED_NONE;
+    public String medText;
     public String note;
     /** Offset from UTC (in minutes) of the phone's time zone when the entry was made, e.g. 180 for UTC+03:00. */
     public int tzMin;
@@ -65,6 +79,22 @@ public final class Encounter {
     public long key() { return day * 1440L + minute; }
 
     public boolean hasNote() { return note != null && !note.trim().isEmpty(); }
+
+    /** "Yes", "No", "Not applicable", or null when not said. */
+    public String pullText() {
+        return pull == PULL_YES ? "Yes" : pull == PULL_NO ? "No" : pull == PULL_NA ? "Not applicable" : null;
+    }
+
+    /** "None", "Daily pill", "Emergency pill", "Other" (with its text), or null when not said. */
+    public String medLabel() {
+        switch (med) {
+            case MED_NOTHING: return "None";
+            case MED_DAILY: return "Daily pill";
+            case MED_EMERGENCY: return "Emergency pill";
+            case MED_OTHER: return medText != null && !medText.trim().isEmpty() ? "Other: " + medText.trim() : "Other";
+            default: return null;
+        }
+    }
 
     public String protText() {
         return prot == PROT_YES ? "Protected" : prot == PROT_NO ? "Unprotected" : null;

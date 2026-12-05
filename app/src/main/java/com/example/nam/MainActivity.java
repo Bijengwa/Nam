@@ -443,6 +443,8 @@ public class MainActivity extends AppCompatActivity {
             row.addView(text(withDate ? CycleLogic.weekdayYear(e.day) + " · " + time : time, 16, fert ? R.color.lav_ink : R.color.ink, true));
             StringBuilder sub = new StringBuilder();
             if (e.protText() != null) sub.append(e.protText());
+            if (e.pullText() != null) sub.append(sub.length() > 0 ? " · " : "").append("Pulled out: ").append(e.pullText());
+            if (e.medLabel() != null) sub.append(sub.length() > 0 ? " · " : "").append("She took: ").append(e.medLabel());
             if (fert) sub.append(sub.length() > 0 ? " · " : "").append("Fertile window");
             if (sub.length() > 0) {
                 boolean risky = fert && e.prot != Encounter.PROT_YES;
@@ -466,6 +468,8 @@ public class MainActivity extends AppCompatActivity {
         int[] day = {existing != null ? existing.day : Math.min(defDay, t)};
         int[] minute = {existing != null ? existing.minute : now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)};
         int[] prot = {existing != null ? existing.prot : Encounter.PROT_NONE};
+        int[] pull = {existing != null ? existing.pull : Encounter.PULL_NONE};
+        int[] med = {existing != null ? existing.med : Encounter.MED_NONE};
 
         BottomSheetDialog sheet = new BottomSheetDialog(this);
         ScrollView sv = new ScrollView(this);
@@ -504,6 +508,32 @@ public class MainActivity extends AppCompatActivity {
                         : Collections.singletonList(existing.prot == Encounter.PROT_YES ? "Protected" : "Unprotected"),
                 false, (v, on) -> prot[0] = !on ? Encounter.PROT_NONE : v.equals("Protected") ? Encounter.PROT_YES : Encounter.PROT_NO));
 
+        col.addView(label("Pulled out? (optional)"));
+        String[] pullNames = {"Yes", "No", "Not applicable"};
+        int[] pullVals = {Encounter.PULL_YES, Encounter.PULL_NO, Encounter.PULL_NA};
+        col.addView(chips(pullNames, existing == null || existing.pull == Encounter.PULL_NONE ? null
+                        : Collections.singletonList(existing.pullText()),
+                false, (v, on) -> {
+                    pull[0] = Encounter.PULL_NONE;
+                    if (on) for (int i = 0; i < pullNames.length; i++) if (pullNames[i].equals(v)) pull[0] = pullVals[i];
+                }));
+
+        col.addView(label("Did she take anything? (optional)"));
+        String[] medNames = {"None", "Daily pill", "Emergency pill", "Other"};
+        int[] medVals = {Encounter.MED_NOTHING, Encounter.MED_DAILY, Encounter.MED_EMERGENCY, Encounter.MED_OTHER};
+        EditText medText = input("What did she take?", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        medText.setFilters(new InputFilter[]{new InputFilter.LengthFilter(120)});
+        if (existing != null && existing.medText != null) medText.setText(existing.medText);
+        medText.setVisibility(med[0] == Encounter.MED_OTHER ? View.VISIBLE : View.GONE);
+        String medNow = null;
+        if (existing != null) for (int i = 0; i < medVals.length; i++) if (medVals[i] == existing.med) medNow = medNames[i];
+        col.addView(chips(medNames, medNow == null ? null : Collections.singletonList(medNow), false, (v, on) -> {
+            med[0] = Encounter.MED_NONE;
+            if (on) for (int i = 0; i < medNames.length; i++) if (medNames[i].equals(v)) med[0] = medVals[i];
+            medText.setVisibility(med[0] == Encounter.MED_OTHER ? View.VISIBLE : View.GONE);
+        }));
+        col.addView(medText, lp(0, 8, 0, 0));
+
         col.addView(label("Note (optional)"));
         EditText note = input("Anything you want to remember", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         note.setMinLines(2);
@@ -515,13 +545,22 @@ public class MainActivity extends AppCompatActivity {
         MaterialButton save = mainButton("Save");
         Runnable doSave = () -> {
             String n = note.getText().toString().trim();
+            String medTxt = medText.getText().toString().trim();
+            if (medTxt.isEmpty()) medTxt = null;
             if (existing == null) {
-                data.enc.add(new Encounter(day[0], minute[0], prot[0], n.isEmpty() ? null : n));
+                Encounter ne = new Encounter(day[0], minute[0], prot[0], n.isEmpty() ? null : n);
+                ne.pull = pull[0];
+                ne.med = med[0];
+                ne.medText = med[0] == Encounter.MED_OTHER ? medTxt : null;
+                data.enc.add(ne);
             } else {
                 boolean moved = existing.day != day[0] || existing.minute != minute[0];
                 existing.day = day[0];
                 existing.minute = minute[0];
                 existing.prot = prot[0];
+                existing.pull = pull[0];
+                existing.med = med[0];
+                existing.medText = med[0] == Encounter.MED_OTHER ? medTxt : null;
                 existing.note = n.isEmpty() ? null : n;
                 if (moved) existing.stampZone();
             }
