@@ -38,6 +38,8 @@ public final class Encounter {
     public int tzMin;
     /** Stays the same for the life of the entry, so both phones know it is the same one. */
     public String id = java.util.UUID.randomUUID().toString();
+    /** Logged with one tap: the details (protection, note, ...) are still to be filled in. */
+    public boolean pending;
 
     public Encounter(int day, int minute, int prot, String note) {
         this.day = day;
@@ -141,6 +143,7 @@ public final class Encounter {
             if (med == MED_OTHER && medText != null && !medText.trim().isEmpty()) j.put("medtxt", medText.trim());
         }
         if (hasNote()) j.put("note", note);
+        if (pending) j.put("pend", true);
         return j;
     }
 
@@ -160,6 +163,7 @@ public final class Encounter {
         en.med = me.equals("none") ? MED_NOTHING : me.equals("daily") ? MED_DAILY
                 : me.equals("emergency") ? MED_EMERGENCY : me.equals("other") ? MED_OTHER : MED_NONE;
         en.medText = j.has("medtxt") ? j.optString("medtxt") : null;
+        en.pending = j.optBoolean("pend", false);
         String id = j.optString("id", "");
         if (!id.isEmpty()) en.id = id;
         return en;

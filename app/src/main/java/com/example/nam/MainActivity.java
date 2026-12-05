@@ -508,10 +508,25 @@ public class MainActivity extends AppCompatActivity {
     // =================== Intimacy ===================
     private interface OnEntry { void on(Encounter e); }
 
-    /** Today tab: quick add, plus what was logged today (or the last entry). */
+    /** Today tab: one-tap log, entries waiting for details, what was logged today (or the last entry). */
     private void intimacyToday(LinearLayout col, CycleLogic.Result r, int t) {
         col.addView(Ui.header(this, "Intimacy"));
+        MaterialButton now = Ui.tonal(this, "＋  Log now");
+        now.setBackgroundTintList(ColorStateList.valueOf(color(R.color.blush))); // tinted: clear, but quieter than the main button
+        now.setContentDescription("Log an entry now, details later");
+        now.setOnClickListener(v -> quickLog());
+        col.addView(now, weightless(0, 0, 0, Ui.GAP * 2, dp(52)));
         LinearLayout g = Ui.group(this);
+        List<Encounter> pending = new ArrayList<>();
+        for (Encounter e : data.encNewestFirst()) if (e.pending) pending.add(e);
+        if (!pending.isEmpty()) {
+            LinearLayout row = Ui.row(this, "Complete details", null, true);
+            TextView badge = Ui.pill(this, String.valueOf(pending.size()), R.color.accent_fill, R.color.white);
+            row.addView(badge, 1);
+            row.setContentDescription("Complete details, " + pending.size() + " waiting");
+            Ui.tappable(row, v -> pendingSheet());
+            Ui.add(g, row);
+        }
         List<Encounter> today = data.encOn(t);
         if (!today.isEmpty()) {
             addEntryList(g, today, r, false, e -> entrySheet(e, e.day, null));
@@ -519,11 +534,39 @@ public class MainActivity extends AppCompatActivity {
             Encounter last = data.encNewestFirst().get(0);
             Ui.add(g, Ui.row(this, "Last entry", CycleLogic.nice(last.day) + ", " + Encounter.timeText(this, last.minute), false));
         }
-        LinearLayout add = Ui.actionRow(this, "♥  Add entry", R.color.berry);
+        LinearLayout add = Ui.actionRow(this, "Add with details", R.color.berry);
         Ui.tappable(add, v -> entrySheet(null, CycleLogic.today(), null));
         Ui.add(g, add);
         col.addView(g);
-        if (data.enc.isEmpty()) col.addView(Ui.footer(this, "A private log of dates and times, shown against the fertile days."));
+        col.addView(Ui.footer(this, data.enc.isEmpty() ? "A private log of dates and times, shown against the fertile days. "
+                + "\"Log now\" saves this exact time in one tap; add the details later."
+                : "\"Log now\" saves this exact time in one tap. Long-press the app icon for \"Quick add\" without opening the app."));
+    }
+
+    /** One tap: an entry at this exact time, with a short "Saved" and Undo. */
+    private void quickLog() {
+        Encounter e = QuickLog.add(this);
+        render();
+        com.google.android.material.snackbar.Snackbar sb = com.google.android.material.snackbar.Snackbar
+                .make(content, "Saved · " + Encounter.timeText(this, e.minute), com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                .setAction("Undo", v -> { QuickLog.undo(this, e); render(); });
+        sb.setAnchorView(nav);
+        sb.show();
+    }
+
+    /** The entries logged with one tap that still need their details. */
+    private void pendingSheet() {
+        LinearLayout[] holder = new LinearLayout[1];
+        BottomSheetDialog sheet = sheet(holder);
+        LinearLayout col = holder[0];
+        col.addView(Ui.text(this, "Complete details", 24, R.color.ink, Ui.BOLD), lp(4, 0, 0, Ui.GAP));
+        col.addView(Ui.text(this, w("Logged with one tap. Add protection, what she took, a note, or fix the time."), 15, R.color.mute, Ui.REGULAR), lp(4, 0, 0, Ui.GAP * 2));
+        LinearLayout g = Ui.group(this);
+        List<Encounter> pending = new ArrayList<>();
+        for (Encounter e : data.encNewestFirst()) if (e.pending) pending.add(e);
+        addEntryList(g, pending, CycleLogic.calc(data, CycleLogic.today()), true, e -> { sheet.dismiss(); entrySheet(e, e.day, null); });
+        col.addView(g);
+        sheet.show();
     }
 
     /** Rows for a list of entries, added to a group. Entries in the estimated fertile window get a tag. */
@@ -539,6 +582,7 @@ public class MainActivity extends AppCompatActivity {
             String time = Encounter.timeText(this, e.minute);
             left.addView(Ui.text(this, withDate ? CycleLogic.weekdayYear(e.day) + " · " + time : time, 17, R.color.ink, Ui.REGULAR));
             List<String> bits = new ArrayList<>();
+            if (e.pending) bits.add("Details pending");
             if (e.protText() != null) bits.add(e.protText());
             if (e.pullText() != null) bits.add("Pulled out: " + e.pullText());
             if (e.medLabel() != null) bits.add(w("She took: ") + e.medLabel());
@@ -664,6 +708,7 @@ public class MainActivity extends AppCompatActivity {
                 existing.med = med[0];
                 existing.medText = med[0] == Encounter.MED_OTHER ? medTxt : null;
                 existing.note = n.isEmpty() ? null : n;
+                existing.pending = false; // details were looked at and saved
                 if (moved) existing.stampZone();
             }
             data.sortEnc();

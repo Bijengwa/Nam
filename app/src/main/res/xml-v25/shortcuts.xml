@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Long-press the app icon: adds an entry at this exact time, shows nothing but "Saved". -->
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_quick"
+        android:shortcutId="quick"
+        android:shortcutLongLabel="@string/quick_long"
+        android:shortcutShortLabel="@string/quick_short">
+        <intent
+            android:action="com.example.nam.QUICK"
+            android:targetClass="com.example.nam.QuickLogActivity"
+            android:targetPackage="com.example.nam" />
+    </shortcut>
+</shortcuts>

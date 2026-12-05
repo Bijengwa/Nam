@@ -14,4 +14,8 @@
     <string name="tab_calendar">Calendar</string>
     <string name="tab_history">History</string>
     <string name="setup_hint">Neno jipya</string>
+    <!-- One-tap logging (app-icon shortcut, Quick Settings tile): deliberately plain words -->
+    <string name="quick_short">Quick add</string>
+    <string name="quick_long">Quick add</string>
+    <string name="quick_saved">Saved.</string>
 </resources>
