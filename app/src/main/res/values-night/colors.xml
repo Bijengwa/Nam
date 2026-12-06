@@ -13,4 +13,10 @@
     <color name="danger">#FFFF6961</color>
     <color name="lav">#FF27223F</color>
     <color name="lav_ink">#FFB4A9FF</color>
+    <color name="safe_bg">#FF14301E</color>
+    <color name="safe_ink">#FF6FD08C</color>
+    <color name="caution_bg">#FF3A2D0A</color>
+    <color name="caution_ink">#FFFFC85A</color>
+    <color name="danger_bg">#FF4A1714</color>
+    <color name="danger_ink">#FFFF8A80</color>
 </resources>

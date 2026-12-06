@@ -366,15 +366,43 @@ public class MainActivity extends AppCompatActivity {
         flow.setChipSpacingVertical(dp(Ui.GAP));
         flow.addView(legend("Period", R.color.berry, 0));
         flow.addView(legend("Expected period", 0, R.color.berry));
-        flow.addView(legend("Fertile (estimate)", R.color.lav, R.color.lav_ink));
-        flow.addView(legend("Ovulation (estimate)", 0, R.color.lav_ink));
+        flow.addView(legend("Danger day", R.color.danger_bg, R.color.danger_ink));
+        flow.addView(legend("Ovulation (estimate)", R.color.danger, 0));
+        flow.addView(legend("Caution", R.color.caution_bg, R.color.caution_ink));
+        flow.addView(legend("Safe (lower risk)", R.color.safe_bg, R.color.safe_ink));
         TextView heart = Ui.text(this, "♥  Intimacy", 14, R.color.ink, Ui.REGULAR);
         heart.setMinHeight(dp(24));
         heart.setGravity(Gravity.CENTER_VERTICAL);
         flow.addView(heart);
         key.addView(flow);
         col.addView(key);
-        col.addView(Ui.footer(this, w("Tap a day to mark it as a period day, log flow, how she feels and her habits, or add an Intimacy entry.")));
+        col.addView(Ui.footer(this, w("Every day is coloured from her logged cycles and is an estimate. Safe means lower risk, never zero. "
+                + "Caution covers her cycles not being the same length every month. Tap a day to mark it as a period day, log flow, how she feels and her habits, or add an Intimacy entry.")));
+    }
+
+    /** What a day is, in words, for the day sheet and the Today screen. */
+    static String kindText(CycleLogic.Kind k) {
+        switch (k) {
+            case PERIOD: return "Period";
+            case EXPECTED: return "Period expected (estimate)";
+            case OVULATION: return "Ovulation (estimate): highest risk";
+            case DANGER: return "Danger day: fertile window";
+            case CAUTION: return "Caution: could still be fertile";
+            case SAFE: return "Safe: lower risk, not zero";
+            default: return "";
+        }
+    }
+
+    /** {background, text} colours of a kind. */
+    static int[] kindColors(CycleLogic.Kind k) {
+        switch (k) {
+            case PERIOD: return new int[]{R.color.berry, R.color.white};
+            case EXPECTED: return new int[]{R.color.blush, R.color.berry};
+            case OVULATION: return new int[]{R.color.danger, R.color.white};
+            case DANGER: return new int[]{R.color.danger_bg, R.color.danger_ink};
+            case CAUTION: return new int[]{R.color.caution_bg, R.color.caution_ink};
+            default: return new int[]{R.color.safe_bg, R.color.safe_ink};
+        }
     }
 
     /** One legend item: a small circle (filled and/or outlined) and its label. */
@@ -418,7 +446,14 @@ public class MainActivity extends AppCompatActivity {
         BottomSheetDialog sheet = sheet(holder);
         LinearLayout col = holder[0];
 
-        col.addView(Ui.text(this, CycleLogic.longDay(day), 24, R.color.ink, Ui.BOLD), lp(4, 0, 0, Ui.GAP * 2));
+        col.addView(Ui.text(this, CycleLogic.longDay(day), 24, R.color.ink, Ui.BOLD), lp(4, 0, 0, Ui.GAP));
+        CycleLogic.Kind kindNow = CycleLogic.calc(data, t).kindOf(day);
+        if (kindNow != CycleLogic.Kind.NONE) {
+            int[] kc = kindColors(kindNow);
+            LinearLayout pillRow = new LinearLayout(this);
+            pillRow.addView(Ui.pill(this, w(kindText(kindNow)), kc[0], kc[1]));
+            col.addView(pillRow, lp(4, 0, 0, Ui.GAP * 2));
+        }
         DayLog cur = data.logs.get(day);
         boolean isP = CycleLogic.allDays(data, t).contains(day);
         if (day > t) {

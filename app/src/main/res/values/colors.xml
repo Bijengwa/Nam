@@ -20,6 +20,13 @@
     <!-- data colours (calendar / ring): fertile estimate -->
     <color name="lav">#FFECE9FB</color>
     <color name="lav_ink">#FF5A4BC2</color>
+    <!-- day risk colours: safe, caution, danger -->
+    <color name="safe_bg">#FFDDF3E3</color>
+    <color name="safe_ink">#FF17692F</color>
+    <color name="caution_bg">#FFFFEBBB</color>
+    <color name="caution_ink">#FF7A4E00</color>
+    <color name="danger_bg">#FFFFD3CF</color>
+    <color name="danger_ink">#FFB42318</color>
 
     <!-- word screen (same in light and dark mode) -->
     <color name="lock_top">#FF8E0E3A</color>

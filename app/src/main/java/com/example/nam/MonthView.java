@@ -24,7 +24,7 @@ public class MonthView extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dash = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int cBerry, cInk, cMute, cLav, cLavInk, cWhite;
+    private final int cBerry, cInk, cMute, cWhite, cLavInk, cDanger, cDangerBg, cDangerInk, cCautionBg, cCautionInk, cSafeBg, cSafeInk;
     private final float dp;
 
     private int firstCell, month, today, selected = AppData.NONE;
@@ -40,8 +40,14 @@ public class MonthView extends View {
         cBerry = ContextCompat.getColor(c, R.color.berry);
         cInk = ContextCompat.getColor(c, R.color.ink);
         cMute = ContextCompat.getColor(c, R.color.mute);
-        cLav = ContextCompat.getColor(c, R.color.lav);
         cLavInk = ContextCompat.getColor(c, R.color.lav_ink);
+        cDanger = ContextCompat.getColor(c, R.color.danger);
+        cDangerBg = ContextCompat.getColor(c, R.color.danger_bg);
+        cDangerInk = ContextCompat.getColor(c, R.color.danger_ink);
+        cCautionBg = ContextCompat.getColor(c, R.color.caution_bg);
+        cCautionInk = ContextCompat.getColor(c, R.color.caution_ink);
+        cSafeBg = ContextCompat.getColor(c, R.color.safe_bg);
+        cSafeInk = ContextCompat.getColor(c, R.color.safe_ink);
         cWhite = ContextCompat.getColor(c, R.color.white);
         txt.setTextAlign(Paint.Align.CENTER);
         txt.setTextSize(15 * getResources().getDisplayMetrics().scaledDensity);
@@ -91,29 +97,47 @@ public class MonthView extends View {
             int day = firstCell + i;
             float cx = cw * (i % 7) + cw / 2, cy = headH() + cw * (i / 7) + cw / 2;
             boolean inMonth = CycleLogic.cal(day).get(Calendar.MONTH) == month;
-            boolean isP = r.all.contains(day);
-            boolean pred = !isP && r.predicted.contains(day);
-            boolean fert = !isP && !pred && r.fertile.contains(day);
+            CycleLogic.Kind kind = r.kindOf(day);
+            boolean isP = kind == CycleLogic.Kind.PERIOD;
             int alpha = inMonth ? 255 : 90;
             int color = cInk;
             txt.setTypeface(Typeface.DEFAULT);
-            if (isP) {
-                fill.setColor(cBerry); fill.setAlpha(alpha);
-                c.drawCircle(cx, cy, rad, fill);
-                color = cWhite;
-                txt.setTypeface(Typeface.DEFAULT_BOLD);
-            } else if (pred) {
-                dash.setAlpha(alpha);
-                c.drawCircle(cx, cy, rad - dp, dash);
-                color = cBerry;
-            } else if (fert) {
-                fill.setColor(cLav); fill.setAlpha(alpha);
-                c.drawCircle(cx, cy, rad, fill);
-                color = cLavInk;
-            }
-            if (!isP && r.ovulation.contains(day)) {
-                ring.setColor(cLavInk); ring.setAlpha(alpha);
-                c.drawCircle(cx, cy, rad - dp, ring);
+            switch (kind) {
+                case PERIOD:
+                    fill.setColor(cBerry); fill.setAlpha(alpha);
+                    c.drawCircle(cx, cy, rad, fill);
+                    color = cWhite;
+                    txt.setTypeface(Typeface.DEFAULT_BOLD);
+                    break;
+                case EXPECTED:
+                    dash.setAlpha(alpha);
+                    c.drawCircle(cx, cy, rad - dp, dash);
+                    color = cBerry;
+                    break;
+                case OVULATION:
+                    fill.setColor(cDanger); fill.setAlpha(alpha);
+                    c.drawCircle(cx, cy, rad, fill);
+                    color = cWhite;
+                    txt.setTypeface(Typeface.DEFAULT_BOLD);
+                    break;
+                case DANGER:
+                    fill.setColor(cDangerBg); fill.setAlpha(alpha);
+                    c.drawCircle(cx, cy, rad, fill);
+                    color = cDangerInk;
+                    txt.setTypeface(Typeface.DEFAULT_BOLD);
+                    break;
+                case CAUTION:
+                    fill.setColor(cCautionBg); fill.setAlpha(alpha);
+                    c.drawCircle(cx, cy, rad, fill);
+                    color = cCautionInk;
+                    break;
+                case SAFE:
+                    fill.setColor(cSafeBg); fill.setAlpha(alpha);
+                    c.drawCircle(cx, cy, rad, fill);
+                    color = cSafeInk;
+                    break;
+                default:
+                    break;
             }
             if (day == today) {
                 ring.setColor(cInk); ring.setAlpha(255);
