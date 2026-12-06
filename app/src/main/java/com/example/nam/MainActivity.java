@@ -615,6 +615,17 @@ public class MainActivity extends AppCompatActivity {
         MaterialButton done = Ui.filled(this, "Done");
         done.setOnClickListener(v -> sheet.dismiss());
         col.addView(done, weightless(0, Ui.GAP * 3, 0, 0, dp(52)));
+        if (cur != null && !cur.isEmpty()) {
+            MaterialButton delLog = Ui.plain(this, "Delete this day's log", R.color.danger);
+            delLog.setContentDescription("Delete what was logged for " + CycleLogic.longDay(day));
+            delLog.setOnClickListener(v -> dialog()
+                    .setTitle("Delete this day's log?")
+                    .setMessage(CycleLogic.longDay(day) + w(": flow, how she feels, mood, habits and the note. Period days and Intimacy entries stay."))
+                    .setNegativeButton("Keep", null)
+                    .setPositiveButton("Delete", (d, x) -> { data.logs.remove(day); Store.save(this); sheet.dismiss(); })
+                    .show());
+            col.addView(delLog, lp(0, Ui.GAP, 0, 0));
+        }
 
         sheet.setOnDismissListener(d -> render());
         sheet.show();
@@ -996,109 +1007,291 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // =================== History ===================
+    // Filters of the History tab: kept while the app is open.
+    private String histQuery = "";
+    private int histRange;                     // 0 all time, 1 last 3 months, 2 this year, 3 picked dates
+    private int histFrom = AppData.NONE, histTo = AppData.NONE;
+
+    /** History: Periods, Daily logs and Intimacy, each on its own tab, newest first, with search and date filters. */
     private void historyTab(LinearLayout col, CycleLogic.Result r, int t) {
         col.addView(Ui.eyebrow(this, "Everything logged"));
         col.addView(Ui.largeTitle(this, "History"));
         partnerSwitch(col);
 
-        // ----- periods
-        col.addView(Ui.header(this, "Periods"));
-        MaterialButton addPast = Ui.tonal(this, "Add a past period");
-        addPast.setOnClickListener(v -> addPastPeriod());
-        col.addView(addPast, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
-        LinearLayout pg = Ui.group(this);
-        if (r.periods.isEmpty()) Ui.add(pg, Ui.empty(this, "No periods logged yet.\nMark one on the Today or Calendar tab."));
-        int mx = 35;
-        for (int c : r.cycles) mx = Math.max(mx, c);
-        for (int i = r.periods.size() - 1; i >= 0; i--) {
-            CycleLogic.Period p = r.periods.get(i);
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 4), dp(Ui.SIDE), dp(Ui.GAP + 4));
-            LinearLayout left = column();
-            left.addView(Ui.text(this, CycleLogic.niceYear(p.start), 17, R.color.ink, Ui.REGULAR));
-            left.addView(Ui.text(this, (p.open ? "Still on, day " + (t - p.start + 1)
-                    : p.len + (p.len == 1 ? " day" : " days") + " · to " + CycleLogic.nice(p.end))
-                    + (p.cycle > 0 ? " · cycle " + p.cycle + " days" : " · current cycle"), 13, R.color.mute, Ui.REGULAR), lp(0, 2, 0, 0));
-            LinearLayout bar = new LinearLayout(this);
-            bar.setBackground(Ui.rounded(this, R.color.field, 3));
-            View fill = new View(this);
-            fill.setBackground(Ui.rounded(this, R.color.berry, 3));
-            float w = p.cycle > 0 ? Math.min(1f, p.cycle / (float) mx) : 0f;
-            bar.setWeightSum(1f);
-            bar.addView(fill, new LinearLayout.LayoutParams(0, dp(6), w));
-            left.addView(bar, weightless(0, Ui.GAP, 0, 0, dp(6)));
-            row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            row.addView(Ui.chevron(this));
-            Ui.tappable(row, v -> dialog()
-                    .setTitle("Delete this period?")
-                    .setMessage(CycleLogic.niceYear(p.start) + " to " + CycleLogic.niceYear(p.end))
-                    .setNegativeButton("Keep", null)
-                    .setPositiveButton("Delete", (d, x) -> { CycleLogic.deletePeriod(data, p); changed(); })
-                    .show());
-            Ui.add(pg, row);
-        }
-        col.addView(pg);
-        if (!r.periods.isEmpty()) col.addView(Ui.footer(this, "Added a wrong period? Tap it to delete it. To fix one day, open it on the Calendar and tap \"Period day · tap to remove\"."));
+        com.google.android.material.tabs.TabLayout tabs = new com.google.android.material.tabs.TabLayout(this);
+        tabs.setTabMode(com.google.android.material.tabs.TabLayout.MODE_FIXED);
+        tabs.setTabGravity(com.google.android.material.tabs.TabLayout.GRAVITY_FILL);
+        tabs.setBackground(Ui.rounded(this, R.color.card, Ui.RADIUS));
+        tabs.setSelectedTabIndicatorColor(color(R.color.berry));
+        tabs.setTabTextColors(color(R.color.mute), color(R.color.berry));
+        tabs.setTabRippleColor(ColorStateList.valueOf(color(R.color.field)));
+        tabs.setTabIndicatorFullWidth(false);
+        for (String name : new String[]{"Periods", "Daily logs", "Intimacy"}) tabs.addTab(tabs.newTab().setText(name).setContentDescription(name));
+        col.addView(tabs, lp(0, Ui.GAP, 0, Ui.GAP));
 
-        // ----- her habits
-        col.addView(Ui.header(this, w("Her habits")));
-        LinearLayout hg = Ui.group(this);
-        List<Integer> logged = new ArrayList<>(data.logs.keySet());
-        Collections.sort(logged, Collections.reverseOrder());
-        if (logged.isEmpty()) Ui.add(hg, Ui.empty(this, "Nothing logged yet.\nTap a day on the Calendar to log mood, symptoms, sleep, alcohol, exercise or a note."));
-        for (int day : logged) {
-            DayLog l = data.logs.get(day);
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 4), dp(Ui.SIDE), dp(Ui.GAP + 4));
-            LinearLayout left = column();
-            left.addView(Ui.text(this, CycleLogic.weekdayYear(day), 17, R.color.ink, Ui.REGULAR));
-            List<String> bits = new ArrayList<>();
-            if (l.flow != null) bits.add("Flow: " + l.flow);
-            if (l.mood != null) bits.add("Mood: " + l.mood);
-            if (!l.symptoms.isEmpty()) bits.add(TextUtils.join(", ", l.symptoms));
-            if (l.sleep != null) bits.add("Sleep: " + l.sleep);
-            if (l.alcohol != null) bits.add("Alcohol: " + l.alcohol);
-            if (l.exercise != null) bits.add("Exercise: " + l.exercise);
-            if (!bits.isEmpty()) left.addView(Ui.text(this, TextUtils.join(" · ", bits), 13, R.color.mute, Ui.REGULAR), lp(0, 2, 0, 0));
-            if (l.note != null && !l.note.trim().isEmpty()) {
-                TextView n = Ui.text(this, l.note.trim(), 14, R.color.mute, Ui.REGULAR);
-                n.setMaxLines(2);
-                n.setEllipsize(TextUtils.TruncateAt.END);
-                left.addView(n, lp(0, 2, 0, 0));
+        EditText search = Ui.input(this, "Search", InputType.TYPE_CLASS_TEXT);
+        search.setText(histQuery);
+        search.setSingleLine(true);
+        search.setContentDescription("Search notes and details");
+        col.addView(search, lp(0, Ui.GAP / 2, 0, 0));
+
+        ChipGroup range = chips(new String[]{"All time", "3 months", "This year", histRange == 3 && histFrom != AppData.NONE
+                ? CycleLogic.niceRange(histFrom, histTo) : "Pick dates…"},
+                Collections.singletonList(histRange == 0 ? "All time" : histRange == 1 ? "3 months" : histRange == 2 ? "This year"
+                        : histFrom != AppData.NONE ? CycleLogic.niceRange(histFrom, histTo) : "Pick dates…"), false, (v, on) -> {
+                    if (v.equals("All time")) histRange = 0;
+                    else if (v.equals("3 months")) histRange = 1;
+                    else if (v.equals("This year")) histRange = 2;
+                    else { pickHistoryDates(); return; }
+                    render();
+                });
+        range.setSelectionRequired(true);
+        for (int i = 0; i < range.getChildCount(); i++) {
+            Chip c = (Chip) range.getChildAt(i);
+            c.setTextSize(13);
+            c.setChipMinHeight(dp(32));
+        }
+        col.addView(range, lp(0, Ui.GAP, 0, 0));
+
+        LinearLayout list = column();
+        col.addView(list);
+        search.setVisibility(histTab == 0 ? View.GONE : View.VISIBLE);
+        fillHistory(list, r, t);
+        tabs.selectTab(tabs.getTabAt(histTab));
+        tabs.addOnTabSelectedListener(new com.google.android.material.tabs.TabLayout.OnTabSelectedListener() {
+            public void onTabSelected(com.google.android.material.tabs.TabLayout.Tab tab) {
+                histTab = tab.getPosition();
+                search.setVisibility(histTab == 0 ? View.GONE : View.VISIBLE);
+                fillHistory(list, CycleLogic.calc(data, CycleLogic.today()), CycleLogic.today());
             }
-            row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            row.addView(Ui.chevron(this));
-            Ui.tappable(row, v -> openDay(day));
-            Ui.add(hg, row);
-        }
-        col.addView(hg);
+            public void onTabUnselected(com.google.android.material.tabs.TabLayout.Tab tab) {}
+            public void onTabReselected(com.google.android.material.tabs.TabLayout.Tab tab) {}
+        });
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(Editable s) {
+                histQuery = s.toString();
+                fillHistory(list, CycleLogic.calc(data, CycleLogic.today()), CycleLogic.today()); // only the list: typing keeps going
+            }
+        });
+    }
 
-        // ----- intimacy
-        col.addView(Ui.header(this, "Intimacy"));
-        LinearLayout ig = Ui.group(this);
-        List<Encounter> all = data.encNewestFirst();
-        List<List<Encounter>> nights = data.nightsNewestFirst();
-        for (List<Encounter> night : nights) {
-            // one heading per night ("Fri, 4 Dec 2026 · 3 times"), then each time in order
-            int n = night.get(0).night();
-            LinearLayout head = new LinearLayout(this);
-            head.setGravity(Gravity.CENTER_VERTICAL);
-            head.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 4), dp(Ui.SIDE), night.size() > 1 ? dp(2) : dp(Ui.GAP));
-            head.addView(Ui.text(this, CycleLogic.weekdayYear(n), 17, R.color.ink, Ui.MEDIUM), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            head.addView(Ui.text(this, night.size() == 1 ? "1 time" : night.size() + " times", 15, R.color.mute, Ui.REGULAR));
-            Ui.add(ig, head);
-            addNight(ig, night, r, e -> entrySheet(e, e.day, null));
-        }
-        LinearLayout addIn = Ui.actionRow(this, "♥  Add entry", R.color.berry);
-        Ui.tappable(addIn, v -> entrySheet(null, CycleLogic.today(), null));
-        Ui.add(ig, addIn);
-        col.addView(ig);
-        col.addView(Ui.footer(this, all.isEmpty() ? "Nothing logged yet."
-                : all.size() + (all.size() == 1 ? " entry" : " entries") + " on " + nights.size() + (nights.size() == 1 ? " night" : " nights")
-                        + ", newest first. Times after midnight and before 06:00 count toward the night before. Tagged entries fall in the estimated fertile window."));
+    private void pickHistoryDates() {
+        int t = CycleLogic.today();
+        com.google.android.material.datepicker.MaterialDatePicker<androidx.core.util.Pair<Long, Long>> picker =
+                com.google.android.material.datepicker.MaterialDatePicker.Builder.dateRangePicker()
+                        .setTitleText("Show records between")
+                        .setSelection(new androidx.core.util.Pair<>((t - 90) * 86_400_000L, t * 86_400_000L))
+                        .build();
+        picker.addOnPositiveButtonClickListener(sel -> {
+            if (sel == null || sel.first == null || sel.second == null) return;
+            histFrom = (int) Math.floorDiv(sel.first, 86_400_000L);
+            histTo = (int) Math.floorDiv(sel.second, 86_400_000L);
+            histRange = 3;
+            render();
+        });
+        picker.addOnDismissListener(d -> render()); // a cancelled pick puts the chips back
+        picker.show(getSupportFragmentManager(), "historyDates");
+    }
 
+    /** True when a day passes the date filter. */
+    private boolean inRange(int day, int t) {
+        switch (histRange) {
+            case 1: return day >= t - 91 && day <= t;
+            case 2: return CycleLogic.cal(day).get(Calendar.YEAR) == CycleLogic.cal(t).get(Calendar.YEAR);
+            case 3: return histFrom == AppData.NONE || (day >= histFrom && day <= histTo);
+            default: return true;
+        }
+    }
+
+    private boolean matches(String text) {
+        String q = histQuery.trim().toLowerCase(Locale.ROOT);
+        return q.isEmpty() || text.toLowerCase(Locale.ROOT).contains(q);
+    }
+
+    /** What a day's log says, in short. */
+    private static String logSummary(DayLog l) {
+        List<String> bits = new ArrayList<>();
+        if (l.flow != null) bits.add("Flow: " + l.flow);
+        if (l.mood != null) bits.add("Mood: " + l.mood);
+        if (!l.symptoms.isEmpty()) bits.add(TextUtils.join(", ", l.symptoms));
+        if (l.sleep != null) bits.add("Sleep: " + l.sleep);
+        if (l.alcohol != null) bits.add("Alcohol: " + l.alcohol);
+        if (l.exercise != null) bits.add("Exercise: " + l.exercise);
+        return TextUtils.join(" · ", bits);
+    }
+
+    private void fillHistory(LinearLayout list, CycleLogic.Result r, int t) {
+        list.removeAllViews();
+        boolean filtered = histRange != 0 || (histTab != 0 && !histQuery.trim().isEmpty());
+        if (histTab == 0) {
+            MaterialButton addPast = Ui.tonal(this, "Add a past period");
+            addPast.setOnClickListener(v -> addPastPeriod());
+            list.addView(addPast, weightless(0, Ui.GAP * 2, 0, Ui.GAP, dp(48)));
+            LinearLayout pg = Ui.group(this);
+            int shown = 0;
+            for (int i = r.periods.size() - 1; i >= 0; i--) {
+                CycleLogic.Period p = r.periods.get(i);
+                if (!inRange(p.start, t)) continue;
+                shown++;
+                String sub = (p.open ? "Still on, day " + (t - p.start + 1) : p.len + (p.len == 1 ? " day" : " days") + " · to " + CycleLogic.nice(p.end))
+                        + (p.cycle > 0 ? " · cycle " + p.cycle + " days" : " · current cycle");
+                LinearLayout row = recordRow(CycleLogic.niceYear(p.start), sub, null);
+                row.setContentDescription("Period from " + CycleLogic.niceYear(p.start) + ", " + sub);
+                Ui.tappable(row, v -> periodSheet(p));
+                Ui.add(pg, row);
+            }
+            if (shown == 0) Ui.add(pg, Ui.empty(this, r.periods.isEmpty() ? "No periods logged yet.\nStart one on Today, or add a past period."
+                    : "No periods in these dates."));
+            list.addView(pg);
+            if (shown > 0) list.addView(Ui.footer(this, "Newest first. Tap a period to see it, change its dates or delete it."));
+        } else if (histTab == 1) {
+            List<Integer> logged = new ArrayList<>(data.logs.keySet());
+            Collections.sort(logged, Collections.reverseOrder());
+            LinearLayout hg = Ui.group(this);
+            int shown = 0;
+            for (int day : logged) {
+                DayLog l = data.logs.get(day);
+                if (l == null || l.isEmpty() || !inRange(day, t)) continue;
+                String sum = logSummary(l);
+                if (!matches(CycleLogic.weekdayYear(day) + " " + sum + " " + (l.note == null ? "" : l.note))) continue;
+                shown++;
+                LinearLayout row = recordRow(CycleLogic.weekdayYear(day), sum.isEmpty() ? null : sum, l.note);
+                row.setContentDescription("Daily log, " + CycleLogic.weekdayYear(day) + (sum.isEmpty() ? "" : ", " + sum));
+                Ui.tappable(row, v -> openDay(day));
+                Ui.add(hg, row);
+            }
+            if (shown == 0) Ui.add(hg, Ui.empty(this, data.logs.isEmpty() ? "Nothing logged yet.\nUse the Log tab, or tap a day on the Calendar."
+                    : filtered ? "Nothing matches the search or dates." : "Nothing logged yet."));
+            list.addView(hg, lp(0, Ui.GAP * 2, 0, 0));
+            if (shown > 0) list.addView(Ui.footer(this, shown + (shown == 1 ? " day" : " days") + ", newest first. Tap a day to change or delete it."));
+        } else {
+            LinearLayout ig = Ui.group(this);
+            int shown = 0, times = 0;
+            for (List<Encounter> night : data.nightsNewestFirst()) {
+                int n = night.get(0).night();
+                if (!inRange(n, t)) continue;
+                List<Encounter> keep = new ArrayList<>();
+                for (Encounter e : night) if (matches(CycleLogic.weekdayYear(n) + " " + entryWords(e))) keep.add(e);
+                if (keep.isEmpty()) continue;
+                shown++;
+                times += keep.size();
+                LinearLayout head = new LinearLayout(this);
+                head.setGravity(Gravity.CENTER_VERTICAL);
+                head.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 2), dp(Ui.SIDE), keep.size() > 1 ? dp(2) : 0);
+                head.addView(Ui.text(this, CycleLogic.weekdayYear(n), 16, R.color.ink, Ui.MEDIUM), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                head.addView(Ui.text(this, night.size() == 1 ? "1 time" : night.size() + " times", 14, R.color.mute, Ui.REGULAR));
+                Ui.add(ig, head);
+                addNight(ig, keep, r, e -> entrySheet(e, e.day, null));
+            }
+            if (shown == 0) Ui.add(ig, Ui.empty(this, data.enc.isEmpty() ? "No Intimacy entries yet.\nLog one on the Log tab."
+                    : "Nothing matches the search or dates."));
+            LinearLayout addIn = Ui.actionRow(this, "♥  Add entry", R.color.berry);
+            Ui.tappable(addIn, v -> entrySheet(null, CycleLogic.today(), null));
+            Ui.add(ig, addIn);
+            list.addView(ig, lp(0, Ui.GAP * 2, 0, 0));
+            if (shown > 0) list.addView(Ui.footer(this, times + (times == 1 ? " entry" : " entries") + " on " + shown + (shown == 1 ? " night" : " nights")
+                    + ", newest first. Times after midnight and before 06:00 count toward the night before. Tagged entries fall in the estimated fertile window."));
+        }
+    }
+
+    /** The words an entry can be found by. */
+    private String entryWords(Encounter e) {
+        List<String> bits = new ArrayList<>();
+        if (e.pending) bits.add("Details pending");
+        if (e.protText() != null) bits.add(e.protText());
+        if (e.pullText() != null) bits.add("Pulled out " + e.pullText());
+        if (e.medLabel() != null) bits.add(e.medLabel());
+        if (e.hasNote()) bits.add(e.note);
+        bits.add(Encounter.timeText(this, e.minute));
+        return TextUtils.join(" ", bits);
+    }
+
+    /** A compact record row: title, an optional grey line, an optional 1-line note, and a chevron. */
+    private LinearLayout recordRow(String title, String sub, String note) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(Ui.ROW_MIN + 4));
+        row.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 2), dp(Ui.SIDE), dp(Ui.GAP + 2));
+        LinearLayout left = column();
+        left.addView(Ui.text(this, title, 16, R.color.ink, Ui.REGULAR));
+        if (sub != null) left.addView(Ui.text(this, sub, 13, R.color.mute, Ui.REGULAR), lp(0, 2, 0, 0));
+        if (note != null && !note.trim().isEmpty()) {
+            TextView n = Ui.text(this, note.trim(), 13, R.color.mute, Ui.REGULAR);
+            n.setMaxLines(1);
+            n.setEllipsize(TextUtils.TruncateAt.END);
+            left.addView(n, lp(0, 2, 0, 0));
+        }
+        row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(Ui.chevron(this));
+        return row;
+    }
+
+    /** One period: its dates and lengths, change its dates, or delete it (asks first). */
+    private void periodSheet(CycleLogic.Period p) {
+        int t = CycleLogic.today();
+        LinearLayout[] holder = new LinearLayout[1];
+        BottomSheetDialog sheet = sheet(holder);
+        LinearLayout col = holder[0];
+        col.addView(Ui.text(this, "Period", 24, R.color.ink, Ui.BOLD), lp(4, 0, 0, Ui.GAP));
+        LinearLayout g = Ui.group(this);
+        Ui.add(g, Ui.row(this, "Started", CycleLogic.weekdayYear(p.start), false));
+        Ui.add(g, Ui.row(this, "Ended", p.open ? "still on" : CycleLogic.weekdayYear(p.end), false));
+        Ui.add(g, Ui.row(this, "Length", p.open ? "day " + (t - p.start + 1) : p.len + (p.len == 1 ? " day" : " days"), false));
+        Ui.add(g, Ui.row(this, "Cycle", p.cycle > 0 ? p.cycle + " days" : "current cycle", false));
+        col.addView(g);
+        if (!p.open) {
+            MaterialButton change = Ui.tonal(this, "Change dates");
+            change.setOnClickListener(v -> { sheet.dismiss(); changePeriodDates(p); });
+            col.addView(change, weightless(0, Ui.GAP * 3, 0, 0, dp(52)));
+        } else {
+            col.addView(Ui.footer(this, "This period is still on. End it on Today; fix single days on the Calendar."));
+        }
+        MaterialButton del = Ui.plain(this, "Delete period", R.color.danger);
+        del.setOnClickListener(v -> dialog()
+                .setTitle("Delete this period?")
+                .setMessage(CycleLogic.niceYear(p.start) + " to " + CycleLogic.niceYear(p.end) + ". This cannot be undone.")
+                .setNegativeButton("Keep", null)
+                .setPositiveButton("Delete", (d, x) -> { CycleLogic.deletePeriod(data, p); Store.save(this); sheet.dismiss(); })
+                .show());
+        col.addView(del, lp(0, Ui.GAP, 0, 0));
+        sheet.setOnDismissListener(d -> render());
+        sheet.show();
+    }
+
+    /** New first and last day for a past period. The old days go only if the new dates are fine. */
+    private void changePeriodDates(CycleLogic.Period p) {
+        com.google.android.material.datepicker.MaterialDatePicker<androidx.core.util.Pair<Long, Long>> picker =
+                com.google.android.material.datepicker.MaterialDatePicker.Builder.dateRangePicker()
+                        .setTitleText("First and last day of this period")
+                        .setSelection(new androidx.core.util.Pair<>(p.start * 86_400_000L, p.end * 86_400_000L))
+                        .build();
+        picker.addOnPositiveButtonClickListener(sel -> {
+            if (sel == null || sel.first == null || sel.second == null) return;
+            int a = (int) Math.floorDiv(sel.first, 86_400_000L), b = (int) Math.floorDiv(sel.second, 86_400_000L);
+            if (!movePeriod(data, p, a, b, CycleLogic.today())) {
+                Toast.makeText(this, "Those dates cannot be used: check that they end by today and are under 3 weeks.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            changed();
+            Toast.makeText(this, "Saved: period from " + CycleLogic.nice(a) + " to " + CycleLogic.nice(b) + ".", Toast.LENGTH_SHORT).show();
+        });
+        picker.show(getSupportFragmentManager(), "changePeriod");
+    }
+
+    /** Moves a past period to new dates. Nothing changes when the new dates are not allowed. */
+    static boolean movePeriod(AppData d, CycleLogic.Period p, int a, int b, int t) {
+        java.util.TreeSet<Integer> before = new java.util.TreeSet<>(d.days);
+        int open = d.open;
+        CycleLogic.deletePeriod(d, p);
+        if (CycleLogic.addPeriod(d, a, b, t) != null) {
+            d.days.clear();
+            d.days.addAll(before);
+            d.open = open;
+            return false;
+        }
+        return true;
     }
 
     // =================== More ===================
