@@ -71,6 +71,8 @@ public class MainActivity extends AppCompatActivity {
     private int tab = R.id.nav_today;
     private int lastTab = 0;
     private int pickDay;           // day chosen for "started/ended"
+    private int logDay;            // day shown on the Log tab
+    private int histTab;           // History section: 0 periods, 1 daily logs, 2 Intimacy
     private int monthFirst;        // 1st of the month shown in Calendar
     private int selected = AppData.NONE;
     private String flash;          // short message under the main button
@@ -117,6 +119,7 @@ public class MainActivity extends AppCompatActivity {
         nav.setItemActiveIndicatorEnabled(false);
         int t = CycleLogic.today();
         pickDay = t;
+        logDay = t;
         monthFirst = firstOfMonth(t);
         if (savedInstanceState != null) tab = savedInstanceState.getInt("tab", R.id.nav_today);
         nav.setSelectedItemId(tab);
@@ -165,6 +168,7 @@ public class MainActivity extends AppCompatActivity {
         if (content == null) return;
         int t = CycleLogic.today();
         if (pickDay > t) pickDay = t;
+        if (logDay > t) logDay = t;
         CycleLogic.Result r = CycleLogic.calc(data, t);
         // keep the scroll position when the same tab is redrawn
         int keepY = 0;
@@ -295,18 +299,32 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // =================== Log ===================
+    /** Entering things: the daily check-in for a chosen day, and Intimacy entries. */
     private void logTab(LinearLayout col, CycleLogic.Result r, int t) {
         col.addView(Ui.eyebrow(this, CycleLogic.longDay(t)));
         col.addView(Ui.largeTitle(this, "Log"));
         partnerSwitch(col);
-        col.addView(Ui.header(this, w("Her day")));
-        LinearLayout g = Ui.group(this);
-        DayLog todayLog = data.logs.get(t);
-        LinearLayout logRow = Ui.row(this, w("Log how she feels"), todayLog == null ? null : "Logged", true);
-        Ui.tappable(logRow, v -> openDay(CycleLogic.today()));
-        Ui.add(g, logRow);
-        col.addView(g);
-        intimacyToday(col, r, t);
+
+        col.addView(Ui.header(this, "Daily check-in"));
+        LinearLayout dg = Ui.group(this);
+        String dayLabel = logDay == t ? "Today" : logDay == t - 1 ? "Yesterday" : CycleLogic.weekdayYear(logDay);
+        LinearLayout dayRow = Ui.row(this, "Day", dayLabel, true);
+        dayRow.setContentDescription("Day to log: " + dayLabel + ". Tap to choose another day.");
+        Ui.tappable(dayRow, v -> {
+            Calendar c = CycleLogic.cal(logDay);
+            DatePickerDialog d = new DatePickerDialog(this, (dv, y, m, dd) -> { logDay = CycleLogic.dayOf(y, m, dd); render(); },
+                    c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
+            d.getDatePicker().setMaxDate(System.currentTimeMillis());
+            d.show();
+        });
+        Ui.add(dg, dayRow);
+        col.addView(dg);
+        boolean isP = CycleLogic.allDays(data, t).contains(logDay);
+        checkIn(col, logDay, isP);
+        col.addView(Ui.footer(this, isP ? "Flow shows on period days. Everything saves as you tap."
+                : "Flow shows on period days (start a period on Today, or mark the day on the Calendar). Everything saves as you tap."));
+
+        intimacySection(col, r, t);
     }
 
     /** Today's risk, the next danger days, the next period, how long it is safe, and the next three cycles. */
@@ -583,6 +601,31 @@ public class MainActivity extends AppCompatActivity {
             });
             col.addView(tog, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         }
+        checkIn(col, day, isP);
+        if (day <= t) {
+            List<Encounter> night = data.encOnNight(day);
+            col.addView(Ui.header(this, night.size() > 1 ? "Intimacy · that night " + night.size() + " times" : "Intimacy · that night"));
+            LinearLayout g = Ui.group(this);
+            addNight(g, night, CycleLogic.calc(data, t), e -> { sheet.dismiss(); entrySheet(e, e.day, () -> openDay(day)); });
+            LinearLayout add = Ui.actionRow(this, "♥  Add entry", R.color.berry);
+            Ui.tappable(add, v -> { sheet.dismiss(); entrySheet(null, day, () -> openDay(day)); });
+            Ui.add(g, add);
+            col.addView(g);
+        }
+        MaterialButton done = Ui.filled(this, "Done");
+        done.setOnClickListener(v -> sheet.dismiss());
+        col.addView(done, weightless(0, Ui.GAP * 3, 0, 0, dp(52)));
+
+        sheet.setOnDismissListener(d -> render());
+        sheet.show();
+    }
+
+    /**
+     * The daily check-in for one day: flow (on period days), how she feels, mood, sleep, alcohol,
+     * exercise and a note. Used by the day sheet and by the Log tab; every change is saved at once.
+     */
+    private void checkIn(LinearLayout col, int day, boolean isP) {
+        DayLog cur = data.logs.get(day);
         if (isP) {
             col.addView(Ui.header(this, "Flow"));
             col.addView(chips(FLOW, cur == null ? null : Collections.singletonList(cur.flow), false, (v, on) -> {
@@ -640,22 +683,6 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         col.addView(note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (day <= t) {
-            List<Encounter> night = data.encOnNight(day);
-            col.addView(Ui.header(this, night.size() > 1 ? "Intimacy · that night " + night.size() + " times" : "Intimacy · that night"));
-            LinearLayout g = Ui.group(this);
-            addNight(g, night, CycleLogic.calc(data, t), e -> { sheet.dismiss(); entrySheet(e, e.day, () -> openDay(day)); });
-            LinearLayout add = Ui.actionRow(this, "♥  Add entry", R.color.berry);
-            Ui.tappable(add, v -> { sheet.dismiss(); entrySheet(null, day, () -> openDay(day)); });
-            Ui.add(g, add);
-            col.addView(g);
-        }
-        MaterialButton done = Ui.filled(this, "Done");
-        done.setOnClickListener(v -> sheet.dismiss());
-        col.addView(done, weightless(0, Ui.GAP * 3, 0, 0, dp(52)));
-
-        sheet.setOnDismissListener(d -> render());
-        sheet.show();
     }
 
     private interface OnChip { void on(String value, boolean checked); }
@@ -690,8 +717,8 @@ public class MainActivity extends AppCompatActivity {
     // =================== Intimacy ===================
     private interface OnEntry { void on(Encounter e); }
 
-    /** Today tab: one-tap log, entries waiting for details, what was logged today (or the last entry). */
-    private void intimacyToday(LinearLayout col, CycleLogic.Result r, int t) {
+    /** Log tab: one-tap log, entries waiting for details, add with details, and the latest few entries. */
+    private void intimacySection(LinearLayout col, CycleLogic.Result r, int t) {
         col.addView(Ui.header(this, "Intimacy"));
         MaterialButton now = Ui.tonal(this, "＋  Log now");
         now.setBackgroundTintList(ColorStateList.valueOf(color(R.color.blush))); // tinted: clear, but quieter than the main button
@@ -716,14 +743,27 @@ public class MainActivity extends AppCompatActivity {
         if (!today.isEmpty()) {
             if (today.size() > 1) Ui.add(g, Ui.row(this, "Tonight", today.size() + " times", false));
             addNight(g, today, r, e -> entrySheet(e, e.day, null));
-        } else if (!data.enc.isEmpty()) {
-            Encounter last = data.encNewestFirst().get(0);
-            Ui.add(g, Ui.row(this, "Last entry", CycleLogic.nice(last.day) + ", " + Encounter.timeText(this, last.minute), false));
         }
         LinearLayout add = Ui.actionRow(this, "Add with details", R.color.berry);
         Ui.tappable(add, v -> entrySheet(null, CycleLogic.today(), null));
         Ui.add(g, add);
         col.addView(g);
+        // a compact list of the latest entries (not the ones already shown for tonight)
+        List<Encounter> recent = new ArrayList<>();
+        for (Encounter e : data.encNewestFirst()) {
+            if (e.night() == tonight) continue;
+            if (recent.size() == 3) break;
+            recent.add(e);
+        }
+        if (!recent.isEmpty()) {
+            col.addView(Ui.header(this, "Recent"));
+            LinearLayout rg = Ui.group(this);
+            addEntryList(rg, recent, r, true, e -> entrySheet(e, e.day, null));
+            LinearLayout all = Ui.actionRow(this, "See all in History", R.color.berry);
+            Ui.tappable(all, v -> showHistory(2));
+            Ui.add(rg, all);
+            col.addView(rg);
+        }
         col.addView(Ui.footer(this, data.enc.isEmpty() ? "A private log of dates and times, shown against the fertile days. "
                 + "\"Log now\" saves this exact time in one tap; add the details later."
                 : "\"Log now\" saves this exact time in one tap. Long-press the app icon for \"Quick add\" without opening the app."));
@@ -1414,6 +1454,12 @@ public class MainActivity extends AppCompatActivity {
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
+    }
+
+    /** Go to the History tab, on one of its sections (0 periods, 1 daily logs, 2 Intimacy). */
+    private void showHistory(int section) {
+        histTab = section;
+        nav.setSelectedItemId(R.id.nav_history);
     }
 
     // =================== small helpers ===================
