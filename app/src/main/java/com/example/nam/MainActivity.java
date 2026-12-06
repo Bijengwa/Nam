@@ -59,12 +59,12 @@ import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
-    private static final String[] FLOW = {"Spotting", "Light", "Medium", "Heavy"};
-    private static final String[] SYM = {"Cramps", "Headache", "Back pain", "Bloating", "Tender breasts", "Acne", "Tired", "Nausea", "Cravings", "Trouble sleeping"};
-    private static final String[] SLEEP = {"Under 5 h", "5–6 h", "7–8 h", "9+ h"};
-    private static final String[] ALCOHOL = {"None", "1–2 drinks", "3+ drinks"};
-    private static final String[] EXERCISE = {"None", "Light", "Moderate", "Intense"};
-    private static final String[] MOOD = {"Happy", "Calm", "Sad", "Angry", "Anxious", "Moody"};
+    private static final String[] FLOW = DayLog.FLOW;
+    private static final String[] SYM = DayLog.SYM;
+    private static final String[] SLEEP = DayLog.SLEEP;
+    private static final String[] ALCOHOL = DayLog.ALCOHOL;
+    private static final String[] EXERCISE = DayLog.EXERCISE;
+    private static final String[] MOOD = DayLog.MOOD;
     /** Ask for the word again after the app was away this long. */
     private static final long RELOCK_MS = 60_000;
 
@@ -1255,25 +1255,23 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         if (book.isEmpty()) {
-            dialog().setTitle("No periods found")
-                    .setMessage("Excel: a sheet named Periods with the columns start,end (dates).\nCSV: the periods.csv format:\nstart,end\n2026-02-09,2026-02-15")
+            dialog().setTitle("Nothing to import")
+                    .setMessage("Excel: sheets named Periods (start,end), Intimacy and Habits, with the same columns as the CSV exports. Other sheets are ignored.\n"
+                            + "CSV: a periods.csv, intimacy.csv or habits.csv export:\nstart,end\n2026-02-09,2026-02-15")
                     .setPositiveButton("OK", null).show();
             return;
         }
-        ImportCsv.Result res = book.periods;
-        String first = CycleLogic.niceYear(res.periods.get(0)[0]), last = CycleLogic.niceYear(res.periods.get(res.periods.size() - 1)[0]);
-        int fresh = book.newPeriodDays(data);
-        String msg = res.periods.size() + (res.periods.size() == 1 ? " period" : " periods") + " (" + res.days() + " days), from "
-                + first + " to " + last + ". " + (fresh == 0 ? "All of these days are already marked." : fresh + " of the days are new.")
-                + (res.badLines.isEmpty() ? "" : "\n" + res.badLines.size() + " row(s) could not be read and will be skipped.")
-                + "\n\nThey are added to " + (Cloud.spaces(this).size() > 1 ? currentLabel() + "'s" : w("her")) + " history. Days already marked stay as they are.";
+        String msg = book.summary(data)
+                + "\n\nThey are added to " + (Cloud.spaces(this).size() > 1 ? currentLabel() + "'s" : w("her"))
+                + " data. Nothing already in the app is removed or replaced.";
         dialog().setTitle("Import from " + (book.xlsx ? "Excel" : "CSV") + "?")
                 .setMessage(msg)
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Import", (d, x) -> {
-                    int added = book.apply(data);
+                    int[] added = book.apply(data);
                     changed();
-                    Toast.makeText(this, added == 0 ? "Nothing new: those days were already marked." : "Added " + added + " period days.", Toast.LENGTH_LONG).show();
+                    String done = added[0] + " period days, " + added[1] + " Intimacy entries, " + added[2] + " habit days added.";
+                    Toast.makeText(this, added[0] + added[1] + added[2] == 0 ? "Nothing new: it was all there already." : done, Toast.LENGTH_LONG).show();
                 })
                 .show();
     }

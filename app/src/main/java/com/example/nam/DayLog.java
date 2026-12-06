@@ -9,6 +9,14 @@ import java.util.Set;
 
 /** What the person logged for one day. */
 public final class DayLog {
+    /** The choices offered on the day sheet (also what an import accepts). */
+    public static final String[] FLOW = {"Spotting", "Light", "Medium", "Heavy"};
+    public static final String[] SYM = {"Cramps", "Headache", "Back pain", "Bloating", "Tender breasts", "Acne", "Tired", "Nausea", "Cravings", "Trouble sleeping"};
+    public static final String[] SLEEP = {"Under 5 h", "5\u20136 h", "7\u20138 h", "9+ h"};
+    public static final String[] ALCOHOL = {"None", "1\u20132 drinks", "3+ drinks"};
+    public static final String[] EXERCISE = {"None", "Light", "Moderate", "Intense"};
+    public static final String[] MOOD = {"Happy", "Calm", "Sad", "Angry", "Anxious", "Moody"};
+
     public String flow;   // Spotting, Light, Medium, Heavy
     public String mood;
     public String note;

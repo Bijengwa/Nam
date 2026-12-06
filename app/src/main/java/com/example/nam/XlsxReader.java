@@ -254,13 +254,20 @@ public final class XlsxReader {
      * A day number (CycleLogic) from a date cell: "2026-02-09" (also with a time after it), or an Excel
      * date serial like 46062 or 46062.5. Returns AppData.NONE when it is not a date.
      */
+    private static final java.util.regex.Pattern ISO_DAY = java.util.regex.Pattern.compile("^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})(?:[T ].*)?$");
+
     public static int cellDay(String s, boolean date1904) {
         if (s == null) return AppData.NONE;
         s = s.trim().replace("\uFEFF", "");
         if (s.isEmpty()) return AppData.NONE;
-        if (s.length() >= 10 && s.charAt(4) == '-') {
-            int d = CycleLogic.parseIso(s.substring(0, 10));
-            if (d != AppData.NONE) return d;
+        java.util.regex.Matcher m = ISO_DAY.matcher(s);
+        if (m.matches()) {
+            int mo = Integer.parseInt(m.group(2)), da = Integer.parseInt(m.group(3));
+            if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) {
+                int d = CycleLogic.dayOf(Integer.parseInt(m.group(1)), mo - 1, da);
+                if (CycleLogic.cal(d).get(java.util.Calendar.DAY_OF_MONTH) == da) return d; // not 31 February
+            }
+            return AppData.NONE;
         }
         double v = number(s);
         if (Double.isNaN(v)) return AppData.NONE;
