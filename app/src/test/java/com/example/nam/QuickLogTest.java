@@ -38,6 +38,7 @@ public class QuickLogTest {
     @Test
     public void logNowAddsAPendingEntryAtThisTime() {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        ((com.google.android.material.bottomnavigation.BottomNavigationView) a.findViewById(R.id.nav)).setSelectedItemId(R.id.nav_log);
         View b = find(a.findViewById(R.id.content), "＋  Log now");
         assertNotNull(b);
         b.performClick();

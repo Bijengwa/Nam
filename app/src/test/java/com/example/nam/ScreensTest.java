@@ -56,17 +56,31 @@ public class ScreensTest {
     public void calendarOpens() { showTab(open(), R.id.nav_calendar); }
 
     @Test
+    public void logOpens() { showTab(open(), R.id.nav_log); }
+
+    @Test
     public void historyOpens() { showTab(open(), R.id.nav_history); }
+
+    @Test
+    public void moreOpens() { showTab(open(), R.id.nav_more); }
+
+    @Test
+    public void exactlyFiveTabsInOrder() {
+        BottomNavigationView nav = open().findViewById(R.id.nav);
+        int[] want = {R.id.nav_today, R.id.nav_calendar, R.id.nav_log, R.id.nav_history, R.id.nav_more};
+        org.junit.Assert.assertEquals(5, nav.getMenu().size());
+        for (int i = 0; i < 5; i++) org.junit.Assert.assertEquals(want[i], nav.getMenu().getItem(i).getItemId());
+    }
 
     /**
      * The History crash on the phone: a Material 3 switch inside the old MaterialComponents theme
      * asked SwitchCompat to draw on/off text that was null (NPE in StaticLayout during measure).
-     * Every switch on the History tab must either not show text or have that text.
+     * Every switch (now on the More tab) must either not show text or have that text.
      */
     @Test
-    public void historySwitchesNeverDrawNullText() {
+    public void switchesNeverDrawNullText() {
         MainActivity a = open();
-        showTab(a, R.id.nav_history);
+        showTab(a, R.id.nav_more);
         int[] found = {0};
         visit(a.findViewById(R.id.content), v -> {
             if (v instanceof SwitchCompat) {
@@ -76,7 +90,7 @@ public class ScreensTest {
                         !s.getShowText() || (s.getTextOn() != null && s.getTextOff() != null));
             }
         });
-        assertTrue("no switches found on History", found[0] > 0);
+        assertTrue("no switches found on More", found[0] > 0);
     }
 
     private interface Visit { void on(View v); }

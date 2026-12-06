@@ -118,8 +118,16 @@ public class MainActivity extends AppCompatActivity {
         int t = CycleLogic.today();
         pickDay = t;
         monthFirst = firstOfMonth(t);
+        if (savedInstanceState != null) tab = savedInstanceState.getInt("tab", R.id.nav_today);
+        nav.setSelectedItemId(tab);
         nav.setOnItemSelectedListener(item -> { tab = item.getItemId(); render(); return true; });
         render();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("tab", tab); // the same tab comes back after rotation or a theme change
     }
 
     @Override
@@ -171,7 +179,9 @@ public class MainActivity extends AppCompatActivity {
         col.setPadding(dp(Ui.SIDE), 0, dp(Ui.SIDE), dp(Ui.GAP * 5));
         sv.addView(col);
         if (tab == R.id.nav_calendar) calendarTab(col, r, t);
+        else if (tab == R.id.nav_log) logTab(col, r, t);
         else if (tab == R.id.nav_history) historyTab(col, r, t);
+        else if (tab == R.id.nav_more) moreTab(col, r, t);
         else todayTab(col, r, t);
         content.addView(sv);
         if (lastTab != tab) {
@@ -267,16 +277,6 @@ public class MainActivity extends AppCompatActivity {
 
         riskToday(col, r, t);
 
-        col.addView(Ui.header(this, w("Her day")));
-        LinearLayout g = Ui.group(this);
-        DayLog todayLog = data.logs.get(t);
-        LinearLayout logRow = Ui.row(this, w("Log how she feels"), todayLog == null ? null : "Logged", true);
-        Ui.tappable(logRow, v -> openDay(CycleLogic.today()));
-        Ui.add(g, logRow);
-        col.addView(g);
-
-        intimacyToday(col, r, t);
-
         col.addView(Ui.header(this, w("Her numbers")));
         String[][] items = {
                 {r.avgCycle + " days", "Average cycle" + (r.cycles.isEmpty() ? " (default)" : "")},
@@ -292,6 +292,21 @@ public class MainActivity extends AppCompatActivity {
         col.addView(Ui.footer(this, r.periods.isEmpty() ? w("Log a few periods and her averages will show here.")
                 : "Based on " + r.periods.size() + " logged period" + (r.periods.size() > 1 ? "s" : "")
                 + w(". Averages use her last 6 cycles. Predictions get better as you log more.")));
+    }
+
+    // =================== Log ===================
+    private void logTab(LinearLayout col, CycleLogic.Result r, int t) {
+        col.addView(Ui.eyebrow(this, CycleLogic.longDay(t)));
+        col.addView(Ui.largeTitle(this, "Log"));
+        partnerSwitch(col);
+        col.addView(Ui.header(this, w("Her day")));
+        LinearLayout g = Ui.group(this);
+        DayLog todayLog = data.logs.get(t);
+        LinearLayout logRow = Ui.row(this, w("Log how she feels"), todayLog == null ? null : "Logged", true);
+        Ui.tappable(logRow, v -> openDay(CycleLogic.today()));
+        Ui.add(g, logRow);
+        col.addView(g);
+        intimacyToday(col, r, t);
     }
 
     /** Today's risk, the next danger days, the next period, how long it is safe, and the next three cycles. */
@@ -1043,6 +1058,14 @@ public class MainActivity extends AppCompatActivity {
         col.addView(Ui.footer(this, all.isEmpty() ? "Nothing logged yet."
                 : all.size() + (all.size() == 1 ? " entry" : " entries") + " on " + nights.size() + (nights.size() == 1 ? " night" : " nights")
                         + ", newest first. Times after midnight and before 06:00 count toward the night before. Tagged entries fall in the estimated fertile window."));
+
+    }
+
+    // =================== More ===================
+    private void moreTab(LinearLayout col, CycleLogic.Result r, int t) {
+        col.addView(Ui.eyebrow(this, "Settings and data"));
+        col.addView(Ui.largeTitle(this, "More"));
+        partnerSwitch(col);
 
         // ----- account and sharing
         col.addView(Ui.header(this, "Account"));
