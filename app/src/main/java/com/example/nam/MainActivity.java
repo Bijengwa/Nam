@@ -236,7 +236,8 @@ public class MainActivity extends AppCompatActivity {
         TextView st = center(Ui.text(this, status, 15, warn ? R.color.berry : R.color.mute, Ui.REGULAR));
         card.addView(st, lp(Ui.GAP, Ui.GAP * 2, Ui.GAP, Ui.GAP * 2));
 
-        MaterialButton main = Ui.filled(this, data.open != AppData.NONE ? w("Her period ended") : w("Her period started"));
+        String dayWord = pickDay == t ? "today" : pickDay == t - 1 ? "yesterday" : "on " + CycleLogic.nice(pickDay);
+        MaterialButton main = Ui.filled(this, (data.open != AppData.NONE ? w("Her period ended ") : w("Her period started ")) + dayWord);
         main.setOnClickListener(v -> {
             String err = CycleLogic.startOrEnd(data, pickDay, CycleLogic.today());
             if (err != null) { flash = err; render(); return; }
@@ -248,7 +249,7 @@ public class MainActivity extends AppCompatActivity {
         card.addView(main, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
 
         String label = pickDay == t ? "today" : pickDay == t - 1 ? "yesterday" : CycleLogic.niceYear(pickDay);
-        MaterialButton when = Ui.plain(this, "On " + label + "  ⌄", R.color.berry);
+        MaterialButton when = Ui.plain(this, pickDay == t ? "Not today? Pick another day  ⌄" : "On " + label + " · change  ⌄", R.color.berry);
         when.setContentDescription("Change the day: " + label);
         when.setOnClickListener(v -> pickDate());
         card.addView(when, lp(0, Ui.GAP / 2, 0, 0));
