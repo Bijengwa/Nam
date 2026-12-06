@@ -202,8 +202,9 @@ public class MainActivity extends AppCompatActivity {
             top = "Welcome"; big = "Start"; sub = w("Mark her period");
             status = w("Press \"Her period started\" when it begins. Add past periods on the Calendar tab.");
         } else if (r.inPeriod) {
-            CycleLogic.Period p = r.periods.get(r.periods.size() - 1);
-            top = "Period"; big = "Day " + (t - p.start + 1); sub = "Cycle day " + r.cycleDay;
+            CycleLogic.Phase ph = r.phaseOf(t);
+            top = "Period"; big = "Day " + (ph == null ? t - r.last.start + 1 : ph.n);
+            sub = (ph != null && ph.left() > 0 ? ph.left() + " left \u00b7 " : "") + "Cycle day " + r.cycleDay;
             status = data.open != AppData.NONE ? w("Her period is on. Press \"Her period ended\" when it stops.") : "Today is marked as a period day.";
         } else if (r.late > 0) {
             top = "Cycle day"; big = String.valueOf(r.cycleDay); sub = r.late + (r.late == 1 ? " day late" : " days late");
@@ -211,8 +212,15 @@ public class MainActivity extends AppCompatActivity {
             warn = true;
         } else {
             int n = r.next - t;
-            top = "Cycle day"; big = String.valueOf(r.cycleDay);
-            sub = n == 0 ? "Period expected today" : "Next period in " + n + (n == 1 ? " day" : " days");
+            CycleLogic.Phase ph = r.phaseOf(t);
+            if (ph != null && ph.level != CycleLogic.Level.PERIOD) {
+                top = ph.level == CycleLogic.Level.DANGER ? "Danger days" : ph.level == CycleLogic.Level.CAUTION ? "Caution" : "Safe days";
+                big = "Day " + ph.n;
+                sub = (ph.left() > 0 ? ph.left() + " left" : "last day") + " \u00b7 Cycle day " + r.cycleDay;
+            } else {
+                top = "Cycle day"; big = String.valueOf(r.cycleDay);
+                sub = n == 0 ? "Period expected today" : "Next period in " + n + (n == 1 ? " day" : " days");
+            }
             status = "Next period expected around " + CycleLogic.nice(r.next) + (CycleLogic.inFertileWindow(r, t) ? ". Today may be a fertile day." : ".");
         }
 
@@ -303,6 +311,8 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout card = Ui.card(this);
         card.setBackground(Ui.rounded(this, kc[0], Ui.RADIUS + 4));
         card.addView(Ui.text(this, head, 24, kc[1], Ui.BOLD));
+        CycleLogic.Phase phNow = r.phaseOf(t);
+        if (phNow != null && !r.overdue) card.addView(Ui.text(this, phNow.text(), 16, kc[1], Ui.MEDIUM), lp(0, Ui.GAP / 2, 0, 0));
         String why;
         switch (k) {
             case OVULATION: case DANGER: why = w("This is in her fertile window. Pregnancy is most likely on these days."); break;
@@ -540,7 +550,9 @@ public class MainActivity extends AppCompatActivity {
             int[] kc = kindColors(kindNow);
             LinearLayout pillRow = new LinearLayout(this);
             pillRow.addView(Ui.pill(this, w(kindText(kindNow)), kc[0], kc[1]));
-            col.addView(pillRow, lp(4, 0, 0, Ui.GAP * 2));
+            CycleLogic.Phase phDay = CycleLogic.calc(data, t).phaseOf(day);
+            col.addView(pillRow, lp(4, 0, 0, phDay == null ? Ui.GAP * 2 : Ui.GAP / 2));
+            if (phDay != null) col.addView(Ui.text(this, phDay.text(), 14, R.color.mute, Ui.REGULAR), lp(4, 0, 0, Ui.GAP * 2));
         }
         DayLog cur = data.logs.get(day);
         boolean isP = CycleLogic.allDays(data, t).contains(day);

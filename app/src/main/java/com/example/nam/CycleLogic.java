@@ -175,10 +175,38 @@ public final class CycleLogic {
             return null;
         }
 
+        /** Which day of its phase (period, danger days, caution, safe days) a day is, and how long the phase lasts. Null when unknown. */
+        public Phase phaseOf(int day) {
+            Level lv = levelOf(day);
+            if (lv == Level.NONE) return null;
+            int[] run = runAt(day);
+            return new Phase(lv, day - run[0] + 1, run[1] - run[0] + 1);
+        }
+
         /** First day of the expected period that starts the n-th coming cycle (n = 1 is the next one). */
         public int upcomingStart(int n) {
             int a1 = overdue ? today : next;
             return a1 + (n - 1) * avgCycle;
+        }
+    }
+
+    /** Day {@code n} of a phase that lasts {@code total} days. */
+    public static final class Phase {
+        public final Level level;
+        public final int n, total;
+        Phase(Level level, int n, int total) { this.level = level; this.n = n; this.total = total; }
+        public int left() { return total - n; }
+        public String label() {
+            switch (level) {
+                case PERIOD: return "period";
+                case DANGER: return "danger days";
+                case CAUTION: return "caution";
+                default: return "safe days";
+            }
+        }
+        /** "Day 2 of danger days (5 left)". */
+        public String text() {
+            return "Day " + n + " of " + label() + (left() > 0 ? " (" + left() + " left)" : " (last day)");
         }
     }
 

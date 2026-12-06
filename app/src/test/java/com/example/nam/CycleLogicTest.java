@@ -2,6 +2,7 @@ package com.example.nam;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -258,5 +259,35 @@ public class CycleLogicTest {
         assertEquals("7 Jan", CycleLogic.niceRange(CycleLogic.dayOf(2027, 0, 7), CycleLogic.dayOf(2027, 0, 7)));
         assertEquals("7\u201313 Jan", CycleLogic.niceRange(CycleLogic.dayOf(2027, 0, 7), CycleLogic.dayOf(2027, 0, 13)));
         assertEquals("28 Dec \u2013 3 Jan", CycleLogic.niceRange(CycleLogic.dayOf(2026, 11, 28), CycleLogic.dayOf(2027, 0, 3)));
+    }
+
+    @Test
+    public void everyPhaseCountsItsOwnDays() {
+        CycleLogic.Result r = CycleLogic.calc(regular(), S + 60);
+        CycleLogic.Phase p = r.phaseOf(S + 58);                 // period S+56..S+59
+        assertEquals(CycleLogic.Level.PERIOD, p.level);
+        assertEquals(3, p.n);
+        assertEquals(1, p.left());
+        assertEquals("Day 3 of period (1 left)", p.text());
+        p = r.phaseOf(S + 60);                                  // one safe day
+        assertEquals("Day 1 of safe days (last day)", p.text());
+        p = r.phaseOf(S + 62);                                  // caution S+61..S+64
+        assertEquals("Day 2 of caution (2 left)", p.text());
+        p = r.phaseOf(S + 66);                                  // danger S+65..S+71 (ovulation counts as danger)
+        assertEquals("Day 2 of danger days (5 left)", p.text());
+        assertEquals("Day 6 of danger days (1 left)", r.phaseOf(S + 70).text());
+        assertEquals("Day 1 of safe days (6 left)", r.phaseOf(S + 77).text());
+        assertEquals("Day 1 of period (3 left)", r.phaseOf(S + 84).text());   // expected period
+        assertNull(r.phaseOf(S - 300));
+    }
+
+    @Test
+    public void aPeriodStillOnCountsOnToTheDaysItUsuallyLasts() {
+        AppData d = regular();
+        CycleLogic.startOrEnd(d, S + 85, S + 87);               // started S+85, today S+87 = day 3
+        CycleLogic.Result r = CycleLogic.calc(d, S + 87);
+        CycleLogic.Phase p = r.phaseOf(S + 87);
+        assertEquals(3, p.n);
+        assertEquals(4, p.total);
     }
 }
