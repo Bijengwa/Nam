@@ -252,4 +252,11 @@ public class CycleLogicTest {
         assertEquals(CycleLogic.Level.DANGER, CycleLogic.level(CycleLogic.Kind.OVULATION));
         assertEquals(CycleLogic.Level.PERIOD, CycleLogic.level(CycleLogic.Kind.EXPECTED));
     }
+
+    @Test
+    public void rangesReadNicely() {
+        assertEquals("7 Jan", CycleLogic.niceRange(CycleLogic.dayOf(2027, 0, 7), CycleLogic.dayOf(2027, 0, 7)));
+        assertEquals("7\u201313 Jan", CycleLogic.niceRange(CycleLogic.dayOf(2027, 0, 7), CycleLogic.dayOf(2027, 0, 13)));
+        assertEquals("28 Dec \u2013 3 Jan", CycleLogic.niceRange(CycleLogic.dayOf(2026, 11, 28), CycleLogic.dayOf(2027, 0, 3)));
+    }
 }

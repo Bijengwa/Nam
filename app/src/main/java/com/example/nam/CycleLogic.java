@@ -47,6 +47,16 @@ public final class CycleLogic {
         return f.format(cal(day).getTime());
     }
 
+    /** "7 Jan", "7–13 Jan" or "28 Dec – 3 Jan". */
+    public static String niceRange(int a, int b) {
+        if (b <= a) return nice(a);
+        Calendar x = cal(a), y = cal(b);
+        if (x.get(Calendar.MONTH) == y.get(Calendar.MONTH) && x.get(Calendar.YEAR) == y.get(Calendar.YEAR)) {
+            return x.get(Calendar.DAY_OF_MONTH) + "\u2013" + nice(b);
+        }
+        return nice(a) + " \u2013 " + nice(b);
+    }
+
     public static String iso(int day) { return fmt(day, "yyyy-MM-dd"); }
     public static String nice(int day) { return fmt(day, "d MMM"); }
     public static String niceYear(int day) { return fmt(day, "d MMM yyyy"); }

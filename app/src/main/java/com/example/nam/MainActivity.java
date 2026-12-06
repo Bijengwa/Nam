@@ -261,6 +261,8 @@ public class MainActivity extends AppCompatActivity {
             flash = null;
         }
 
+        riskToday(col, r, t);
+
         col.addView(Ui.header(this, w("Her day")));
         LinearLayout g = Ui.group(this);
         DayLog todayLog = data.logs.get(t);
@@ -286,6 +288,97 @@ public class MainActivity extends AppCompatActivity {
         col.addView(Ui.footer(this, r.periods.isEmpty() ? w("Log a few periods and her averages will show here.")
                 : "Based on " + r.periods.size() + " logged period" + (r.periods.size() > 1 ? "s" : "")
                 + w(". Averages use her last 6 cycles. Predictions get better as you log more.")));
+    }
+
+    /** Today's risk, the next danger days, the next period, how long it is safe, and the next three cycles. */
+    private void riskToday(LinearLayout col, CycleLogic.Result r, int t) {
+        if (!r.hasData()) return;
+        CycleLogic.Kind k = r.kindOf(t);
+        String head;
+        switch (k) {
+            case PERIOD: head = "Today: Period"; break;
+            case EXPECTED: head = r.overdue ? "Today: Period is late" : "Today: Period expected"; break;
+            case OVULATION: head = "Today: Ovulation, highest risk"; break;
+            case DANGER: head = "Today: Danger day"; break;
+            case CAUTION: head = r.overdue ? "Today: Caution, period is late" : "Today: Caution"; break;
+            case SAFE: head = "Today: Safe"; break;
+            default: return;
+        }
+        int[] kc = kindColors(k);
+        LinearLayout card = Ui.card(this);
+        card.setBackground(Ui.rounded(this, kc[0], Ui.RADIUS + 4));
+        card.addView(Ui.text(this, head, 24, kc[1], Ui.BOLD));
+        String why;
+        switch (k) {
+            case OVULATION: case DANGER: why = w("This is in her fertile window. Pregnancy is most likely on these days."); break;
+            case CAUTION: why = r.overdue ? w("Her period has not come yet, so her dates are uncertain. Treat the days as risky.")
+                    : w("Her cycles are not the same length every month, so she could still be fertile."); break;
+            case SAFE: why = "Lower risk, never zero. Estimated from her logged cycles."; break;
+            case EXPECTED: why = w("Her period should start about now, so the danger window is behind us."); break;
+            default: why = w("Her period is on.");
+        }
+        card.addView(Ui.text(this, why, 14, kc[1], Ui.REGULAR), lp(0, Ui.GAP / 2, 0, 0));
+        col.addView(card, lp(0, 0, 0, Ui.GAP * 2));
+
+        LinearLayout g = Ui.group(this);
+        CycleLogic.Level now = CycleLogic.level(k);
+        if (now == CycleLogic.Level.DANGER) {
+            Ui.add(g, Ui.row(this, "Danger days now", "until " + CycleLogic.nice(r.runAt(t)[1]), false));
+        }
+        int[] nd = r.nextRun(t, CycleLogic.Level.DANGER);
+        Ui.add(g, Ui.row(this, "Next danger days", nd == null ? "–" : CycleLogic.niceRange(nd[0], nd[1]), false));
+        Ui.add(g, Ui.row(this, w("Next period"), r.overdue ? "late, any day" : r.inPeriod ? "~" + CycleLogic.nice(r.next)
+                : "~" + CycleLogic.niceRange(r.next, r.next + r.avgPeriod - 1), false));
+        if (now == CycleLogic.Level.SAFE) {
+            Ui.add(g, Ui.row(this, "Safe until", CycleLogic.nice(r.runAt(t)[1]), false));
+        } else {
+            int[] ns = r.nextRun(t, CycleLogic.Level.SAFE);
+            Ui.add(g, Ui.row(this, "Next safe days", ns == null ? "–" : CycleLogic.niceRange(ns[0], ns[1]), false));
+        }
+        col.addView(g);
+        col.addView(Ui.footer(this, w("Estimates from her logged cycles, which range from ") + r.shortest + " to " + r.longest
+                + " days. Danger = fertile window. Caution = extra days because her cycles vary. Safe is lower risk, never zero."));
+
+        col.addView(Ui.header(this, "Coming up"));
+        for (int n = 1; n <= 3; n++) {
+            int a = r.upcomingStart(n), b = a + r.avgCycle - 1;
+            col.addView(Ui.text(this, w("Her cycle ") + n + " \u00b7 " + CycleLogic.nice(a) + " to " + CycleLogic.nice(b), 13, R.color.mute, Ui.MEDIUM),
+                    lp(Ui.SIDE, 0, 0, Ui.GAP / 2));
+            LinearLayout cg = Ui.group(this);
+            int s = a;
+            CycleLogic.Level cur = r.levelOf(a);
+            for (int d = a + 1; d <= b + 1; d++) {
+                CycleLogic.Level l = d <= b ? r.levelOf(d) : null;
+                if (l != cur) {
+                    Ui.add(cg, runRow(cur, s, d - 1));
+                    cur = l;
+                    s = d;
+                }
+            }
+            col.addView(cg, lp(0, 0, 0, Ui.GAP * 2));
+        }
+    }
+
+    /** A row of the Coming up list: coloured dot, what it is, and its dates. */
+    private View runRow(CycleLogic.Level l, int a, int b) {
+        String label;
+        int dot;
+        switch (l) {
+            case PERIOD: label = w("Her period (expected)"); dot = R.color.berry; break;
+            case DANGER: label = "Danger days"; dot = R.color.danger; break;
+            case CAUTION: label = "Caution"; dot = R.color.caution_ink; break;
+            default: label = "Safe"; dot = R.color.safe_ink; break;
+        }
+        LinearLayout row = Ui.row(this, label, CycleLogic.niceRange(a, b), false);
+        TextView t = (TextView) row.getChildAt(0);
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setSize(dp(12), dp(12));
+        d.setColor(color(dot));
+        t.setCompoundDrawablesRelativeWithIntrinsicBounds(d, null, null, null);
+        t.setCompoundDrawablePadding(dp(Ui.GAP + 2));
+        row.setMinimumHeight(dp(Ui.ROW_MIN));
+        return row;
     }
 
     private View stat(String[] s) {
