@@ -273,31 +273,12 @@ public class MainActivity extends AppCompatActivity {
         when.setContentDescription("Change the day: " + label);
         when.setOnClickListener(v -> pickDate());
         card.addView(when, lp(0, Ui.GAP / 2, 0, 0));
-        MaterialButton past = Ui.plain(this, "Add a past period", R.color.berry);
-        past.setOnClickListener(v -> addPastPeriod());
-        card.addView(past);
         if (flash != null) {
             card.addView(center(Ui.text(this, flash, 14, R.color.mute, Ui.REGULAR)), lp(0, 0, 0, Ui.GAP));
             flash = null;
         }
 
         riskToday(col, r, t);
-
-        col.addView(Ui.header(this, w("Her numbers")));
-        String[][] items = {
-                {r.avgCycle + " days", "Average cycle" + (r.cycles.isEmpty() ? " (default)" : "")},
-                {r.avgPeriod + " days", "Average period" + (r.doneCount == 0 ? " (default)" : "")},
-                {r.hasData() ? (r.late > 0 ? r.late + " days late" : CycleLogic.niceRange(r.next, r.nextLate)) : "–", "Next period (likely)"},
-                {r.cycles.isEmpty() ? "–" : CycleLogic.min(r.cycles) + "–" + CycleLogic.max(r.cycles) + " days", "Shortest to longest cycle"}};
-        for (int i = 0; i < 4; i += 2) {
-            LinearLayout row = new LinearLayout(this);
-            row.addView(stat(items[i]), weight(0, 0, Ui.GAP / 2, Ui.GAP));
-            row.addView(stat(items[i + 1]), weight(Ui.GAP / 2, 0, 0, Ui.GAP));
-            col.addView(row);
-        }
-        col.addView(Ui.footer(this, r.periods.isEmpty() ? w("Log a few periods and her averages will show here.")
-                : "Based on " + r.periods.size() + " logged period" + (r.periods.size() > 1 ? "s" : "")
-                + w(". Averages use her last 6 cycles. Predictions get better as you log more.")));
     }
 
     // =================== Log ===================
@@ -346,9 +327,9 @@ public class MainActivity extends AppCompatActivity {
         int[] kc = kindColors(k);
         LinearLayout card = Ui.card(this);
         card.setBackground(Ui.rounded(this, kc[0], Ui.RADIUS + 4));
-        card.addView(Ui.text(this, head, 24, kc[1], Ui.BOLD));
+        card.addView(Ui.text(this, head, 20, kc[1], Ui.BOLD));
         CycleLogic.Phase phNow = r.phaseOf(t);
-        if (phNow != null && !r.overdue) card.addView(Ui.text(this, phNow.text(), 16, kc[1], Ui.MEDIUM), lp(0, Ui.GAP / 2, 0, 0));
+        if (phNow != null && !r.overdue) card.addView(Ui.text(this, phNow.text(), 15, kc[1], Ui.MEDIUM), lp(0, Ui.GAP / 2, 0, 0));
         String why;
         switch (k) {
             case OVULATION: case DANGER: why = w("This is in her fertile window. Pregnancy is most likely on these days."); break;
@@ -359,7 +340,7 @@ public class MainActivity extends AppCompatActivity {
             default: why = w("Her period is on.");
         }
         card.addView(Ui.text(this, why, 14, kc[1], Ui.REGULAR), lp(0, Ui.GAP / 2, 0, 0));
-        col.addView(card, lp(0, 0, 0, Ui.GAP * 2));
+        col.addView(card, lp(0, Ui.GAP * 2, 0, Ui.GAP * 2));
 
         LinearLayout g = Ui.group(this);
         CycleLogic.Level now = CycleLogic.level(k);
@@ -375,7 +356,37 @@ public class MainActivity extends AppCompatActivity {
             int[] ns = r.nextRun(t, CycleLogic.Level.SAFE);
             Ui.add(g, Ui.row(this, "Next safe days", ns == null ? "–" : CycleLogic.niceRange(ns[0], ns[1]), false));
         }
+        LinearLayout more = Ui.row(this, w("Coming up and her numbers"), null, true);
+        more.setContentDescription(w("Coming up and her numbers: the next three cycles and her averages"));
+        Ui.tappable(more, v -> cycleSheet());
+        Ui.add(g, more);
         col.addView(g);
+        col.addView(Ui.footer(this, "Estimates from her logged cycles. Safe is lower risk, never zero."));
+    }
+
+    /** The detail Today leaves out: her averages and the next three cycles, day by day. */
+    private void cycleSheet() {
+        int t = CycleLogic.today();
+        CycleLogic.Result r = CycleLogic.calc(data, t);
+        LinearLayout[] holder = new LinearLayout[1];
+        BottomSheetDialog sheet = sheet(holder);
+        LinearLayout col = holder[0];
+        col.addView(Ui.text(this, w("Her cycle in numbers"), 24, R.color.ink, Ui.BOLD), lp(4, 0, 0, Ui.GAP));
+        col.addView(Ui.header(this, w("Her numbers")));
+        String[][] items = {
+                {r.avgCycle + " days", "Average cycle" + (r.cycles.isEmpty() ? " (default)" : "")},
+                {r.avgPeriod + " days", "Average period" + (r.doneCount == 0 ? " (default)" : "")},
+                {r.hasData() ? (r.late > 0 ? r.late + " days late" : CycleLogic.niceRange(r.next, r.nextLate)) : "–", "Next period (likely)"},
+                {r.cycles.isEmpty() ? "–" : CycleLogic.min(r.cycles) + "–" + CycleLogic.max(r.cycles) + " days", "Shortest to longest cycle"}};
+        for (int i = 0; i < 4; i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            row.addView(stat(items[i]), weight(0, 0, Ui.GAP / 2, Ui.GAP));
+            row.addView(stat(items[i + 1]), weight(Ui.GAP / 2, 0, 0, Ui.GAP));
+            col.addView(row);
+        }
+        col.addView(Ui.footer(this, r.periods.isEmpty() ? w("Log a few periods and her averages will show here.")
+                : "Based on " + r.periods.size() + " logged period" + (r.periods.size() > 1 ? "s" : "")
+                + w(". Averages use her last 6 cycles. Predictions get better as you log more.")));
         col.addView(Ui.footer(this, w("Estimates from her logged cycles, which range from ") + r.shortest + " to " + r.longest
                 + " days. Danger = fertile window. Caution = extra days because her cycles vary. Safe is lower risk, never zero."));
 
@@ -397,6 +408,10 @@ public class MainActivity extends AppCompatActivity {
             }
             col.addView(cg, lp(0, 0, 0, Ui.GAP * 2));
         }
+        MaterialButton done = Ui.filled(this, "Done");
+        done.setOnClickListener(v -> sheet.dismiss());
+        col.addView(done, weightless(0, Ui.GAP * 2, 0, 0, dp(52)));
+        sheet.show();
     }
 
     /** A row of the Coming up list: coloured dot, what it is, and its dates. */
@@ -1131,6 +1146,13 @@ public class MainActivity extends AppCompatActivity {
             MaterialButton addPast = Ui.tonal(this, "Add a past period");
             addPast.setOnClickListener(v -> addPastPeriod());
             list.addView(addPast, weightless(0, Ui.GAP * 2, 0, Ui.GAP, dp(48)));
+            if (r.hasData()) {
+                LinearLayout sg = Ui.group(this);
+                LinearLayout stats = Ui.row(this, w("Coming up and her numbers"), null, true);
+                Ui.tappable(stats, v -> cycleSheet());
+                Ui.add(sg, stats);
+                list.addView(sg, lp(0, 0, 0, Ui.GAP * 2));
+            }
             LinearLayout pg = Ui.group(this);
             int shown = 0;
             for (int i = r.periods.size() - 1; i >= 0; i--) {
