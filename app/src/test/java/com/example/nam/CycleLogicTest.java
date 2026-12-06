@@ -122,4 +122,134 @@ public class CycleLogicTest {
         CycleLogic.deletePeriod(d, r.periods.get(r.periods.size() - 1));
         assertEquals(4, d.days.size());
     }
+
+    // ---------- day-by-day risk ----------
+    private static void expect(CycleLogic.Result r, CycleLogic.Kind k, int from, int to) {
+        for (int x = from; x <= to; x++) assertEquals("day S+" + (x - S), k, r.kindOf(S + x));
+    }
+
+    @Test
+    public void currentCycleHasEveryBandInOrder() {
+        // periods S, S+28, S+56 (4 days); today S+60. Cycles 28, 28 -> too few, so 4 days of give: 24..32.
+        CycleLogic.Result r = CycleLogic.calc(regular(), S + 60);
+        expect(r, CycleLogic.Kind.PERIOD, 56, 59);
+        expect(r, CycleLogic.Kind.SAFE, 60, 60);
+        expect(r, CycleLogic.Kind.CAUTION, 61, 64);
+        expect(r, CycleLogic.Kind.DANGER, 65, 69);
+        expect(r, CycleLogic.Kind.OVULATION, 70, 70);   // 14 days before the next period (S+84)
+        expect(r, CycleLogic.Kind.DANGER, 71, 71);
+        expect(r, CycleLogic.Kind.CAUTION, 72, 76);
+        expect(r, CycleLogic.Kind.SAFE, 77, 83);
+        expect(r, CycleLogic.Kind.EXPECTED, 84, 87);
+        expect(r, CycleLogic.Kind.SAFE, 88, 88);
+    }
+
+    @Test
+    public void predictionsRollOnForeverAndRepeat() {
+        CycleLogic.Result r = CycleLogic.calc(regular(), S + 60);
+        for (int x = 84; x < 84 + 28; x++) {
+            for (int k = 1; k <= 20; k++) {
+                assertEquals("day S+" + x + " + " + k + " cycles", r.kindOf(S + x), r.kindOf(S + x + 28 * k));
+            }
+        }
+        assertTrue(r.kindOf(S + 60 + 500) != CycleLogic.Kind.NONE);
+        assertTrue(r.kindOf(S + 60 + 5000) != CycleLogic.Kind.NONE);
+    }
+
+    @Test
+    public void pastCyclesUseTheRealNextStart() {
+        // cycles of 35, 28, 28 days: the first one ovulated 14 days before S+35
+        AppData d = new AppData();
+        int[] starts = {0, 35, 63, 91};
+        for (int st : starts) for (int i = 0; i < 4; i++) d.days.add(S + st + i);
+        CycleLogic.Result r = CycleLogic.calc(d, S + 100);
+        assertEquals(CycleLogic.Kind.OVULATION, r.kindOf(S + 21));
+        expect(r, CycleLogic.Kind.DANGER, 16, 20);
+        expect(r, CycleLogic.Kind.DANGER, 22, 22);
+        assertEquals(CycleLogic.Kind.SAFE, r.kindOf(S + 4)); // the day after the period, well before the band
+        // second cycle (28 days): ovulation S+49
+        assertEquals(CycleLogic.Kind.OVULATION, r.kindOf(S + 49));
+    }
+
+    @Test
+    public void cautionCoversHowMuchHerCyclesVary() {
+        // cycles 30, 28, 33, 29: shortest 28, longest 33 -> rhythm band is cycle day 10 to 22 (offsets 9..21)
+        AppData d = new AppData();
+        int[] starts = {0, 30, 58, 91, 120};
+        for (int st : starts) for (int i = 0; i < 4; i++) d.days.add(S + st + i);
+        CycleLogic.Result r = CycleLogic.calc(d, S + 125);
+        assertEquals(28, r.shortest);
+        assertEquals(33, r.longest);
+        int a = S + 120;
+        assertEquals(CycleLogic.Kind.SAFE, r.kindOf(a + 4));
+        assertEquals(CycleLogic.Kind.SAFE, r.kindOf(a + 8));
+        assertEquals(CycleLogic.Kind.CAUTION, r.kindOf(a + 9));
+        assertEquals(CycleLogic.Kind.CAUTION, r.kindOf(a + 21));
+    }
+
+    @Test
+    public void anObviousOutlierCycleIsLeftOut() {
+        AppData d = new AppData();
+        int[] starts = {0, 28, 56, 84, 112, 172}; // the last cycle is 60 days
+        for (int st : starts) for (int i = 0; i < 4; i++) d.days.add(S + st + i);
+        CycleLogic.Result r = CycleLogic.calc(d, S + 175);
+        assertEquals(4, r.cyclesUsed);
+        assertEquals(28, r.longest);
+    }
+
+    @Test
+    public void aLatePeriodMakesCautionDaysAndIsExpectedFromToday() {
+        CycleLogic.Result r = CycleLogic.calc(regular(), S + 90); // due on S+84, not started
+        assertTrue(r.overdue);
+        expect(r, CycleLogic.Kind.CAUTION, 84, 89);
+        expect(r, CycleLogic.Kind.EXPECTED, 90, 93);
+        assertEquals(S + 90, r.upcomingStart(1));
+        assertEquals(S + 118, r.upcomingStart(2));
+    }
+
+    @Test
+    public void loggingANewPeriodMovesEveryPrediction() {
+        AppData d = regular();
+        CycleLogic.Result before = CycleLogic.calc(d, S + 80);
+        assertEquals(CycleLogic.Kind.EXPECTED, before.kindOf(S + 112));
+        CycleLogic.addPeriod(d, S + 90, S + 93, S + 95); // came 6 days late
+        CycleLogic.Result after = CycleLogic.calc(d, S + 95);
+        assertEquals(30, after.avgCycle);
+        assertEquals(S + 120, after.next);
+        assertEquals(CycleLogic.Kind.EXPECTED, after.kindOf(S + 120));
+        assertTrue(after.kindOf(S + 112) != CycleLogic.Kind.EXPECTED);
+    }
+
+    @Test
+    public void aPeriodStillOnIsExpectedToLastItsUsualDays() {
+        AppData d = regular();
+        CycleLogic.startOrEnd(d, S + 85, S + 85); // started on S+85, still on
+        CycleLogic.Result r = CycleLogic.calc(d, S + 85);
+        expect(r, CycleLogic.Kind.PERIOD, 85, 85);
+        expect(r, CycleLogic.Kind.EXPECTED, 86, 88);
+        assertTrue(r.kindOf(S + 89) != CycleLogic.Kind.EXPECTED);
+    }
+
+    @Test
+    public void nothingIsKnownBeforeTheFirstPeriodOrWithoutData() {
+        CycleLogic.Result r = CycleLogic.calc(regular(), S + 60);
+        assertEquals(CycleLogic.Kind.NONE, r.kindOf(S - 200));
+        assertEquals(CycleLogic.Kind.NONE, CycleLogic.calc(new AppData(), S).kindOf(S));
+    }
+
+    @Test
+    public void runsAndNextRuns() {
+        CycleLogic.Result r = CycleLogic.calc(regular(), S + 60);
+        int[] run = r.runAt(S + 66);
+        assertEquals(S + 65, run[0]);
+        assertEquals(S + 71, run[1]);
+        int[] next = r.nextRun(S + 60, CycleLogic.Level.DANGER);
+        assertEquals(S + 65, next[0]);
+        assertEquals(S + 71, next[1]);
+        int[] after = r.nextRun(S + 68, CycleLogic.Level.DANGER); // inside one: gives the one after it
+        assertEquals(S + 93, after[0]);
+        assertEquals(S + 99, after[1]);
+        assertEquals(CycleLogic.Level.DANGER, CycleLogic.level(CycleLogic.Kind.OVULATION));
+        assertEquals(CycleLogic.Level.PERIOD, CycleLogic.level(CycleLogic.Kind.EXPECTED));
+    }
 }

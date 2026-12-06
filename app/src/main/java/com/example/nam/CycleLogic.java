@@ -79,6 +79,125 @@ public final class CycleLogic {
         public boolean inPeriod;
         public int next = Integer.MIN_VALUE, late, cycleDay;
         public boolean hasData() { return last != null; }
+
+        // ---- day-by-day risk (see Kind) ----
+        /** The day the data was calculated for. */
+        public int today;
+        /** Her shortest and longest recent cycle (outliers left out) and how many cycles that used. */
+        public int shortest, longest, cyclesUsed;
+        /** The period was expected on or before today and has not started. */
+        public boolean overdue;
+
+        /**
+         * What a day is: a logged period day, an expected period day, ovulation (estimate), a danger day,
+         * a caution day or a safe day. Works for ANY day, past or future. NONE = more than one cycle
+         * before the first logged period (nothing is known).
+         *
+         * How it is worked out (a day is judged inside its own cycle):
+         *  - Past cycle (between two logged periods): the real next start places ovulation.
+         *  - Current and future cycles: the next start is predicted from her average cycle, again and again,
+         *    so there is no end date and a newly logged period moves everything.
+         *  - Ovulation = 14 days before the next period starts.
+         *  - DANGER = ovulation minus 5 days up to ovulation plus 1 day (sperm survive up to 5 days).
+         *  - CAUTION = the calendar-rhythm band (cycle day shortest-18 up to longest-11, from her recent
+         *    cycles) plus 2 days either side of the danger days. This covers her cycles being irregular.
+         *  - SAFE = everything else. Safe means lower risk, never zero.
+         *  - If the period is late: the days since it was due count as CAUTION, and it is expected from today.
+         */
+        public Kind kindOf(int day) {
+            if (all.contains(day)) return Kind.PERIOD;
+            if (periods.isEmpty()) return Kind.NONE;
+            Period f = periods.get(0);
+            if (day < f.start) {
+                if (day < f.start - avgCycle) return Kind.NONE;
+                return risk(day, f.start - avgCycle, f.start);
+            }
+            if (day < last.start) {
+                Period p = f;
+                for (Period q : periods) if (q.start <= day) p = q;
+                int len = p.cycle;
+                int nextStart = len >= 15 && len <= 60 ? p.start + len : p.start + avgCycle;
+                return risk(day, p.start, nextStart);
+            }
+            // a period that is still going on: the days it usually still lasts are expected period days
+            if (last.open && day > today && day < last.start + avgPeriod) return Kind.EXPECTED;
+            int a1 = overdue ? today : next;
+            if (day < a1) {
+                if (overdue && day >= next) return Kind.CAUTION;
+                return risk(day, last.start, next);
+            }
+            int anchor = a1 + Math.floorDiv(day - a1, avgCycle) * avgCycle;
+            if (day - anchor < avgPeriod) return Kind.EXPECTED;
+            return risk(day, anchor, anchor + avgCycle);
+        }
+
+        private Kind risk(int day, int anchor, int nextStart) {
+            int o = nextStart - 14;
+            if (day == o) return Kind.OVULATION;
+            if (day >= o - 5 && day <= o + 1) return Kind.DANGER;
+            boolean rhythm = day >= anchor + shortest - 19 && day <= anchor + longest - 12;
+            boolean margin = day >= o - 7 && day <= o + 3;
+            return rhythm || margin ? Kind.CAUTION : Kind.SAFE;
+        }
+
+        public Level levelOf(int day) { return level(kindOf(day)); }
+
+        /** First and last day of the run of days with the same level as {@code day}. */
+        public int[] runAt(int day) {
+            Level lv = levelOf(day);
+            int a = day, b = day;
+            for (int i = 0; i < 500 && levelOf(a - 1) == lv; i++) a--;
+            for (int i = 0; i < 500 && levelOf(b + 1) == lv; i++) b++;
+            return new int[]{a, b};
+        }
+
+        /** The next run of the level that starts after {@code after} (skipping a run that is going on). Null if none within ~15 months. */
+        public int[] nextRun(int after, Level lv) {
+            int d = after;
+            while (d < after + 500 && levelOf(d) == lv) d++;
+            for (; d < after + 500; d++) {
+                if (levelOf(d) == lv) {
+                    int e = d;
+                    while (e < after + 900 && levelOf(e + 1) == lv) e++;
+                    return new int[]{d, e};
+                }
+            }
+            return null;
+        }
+
+        /** First day of the expected period that starts the n-th coming cycle (n = 1 is the next one). */
+        public int upcomingStart(int n) {
+            int a1 = overdue ? today : next;
+            return a1 + (n - 1) * avgCycle;
+        }
+    }
+
+    public enum Kind { NONE, PERIOD, EXPECTED, OVULATION, DANGER, CAUTION, SAFE }
+
+    /** The four things a person needs to tell apart. */
+    public enum Level { NONE, PERIOD, DANGER, CAUTION, SAFE }
+
+    public static Level level(Kind k) {
+        switch (k) {
+            case PERIOD: case EXPECTED: return Level.PERIOD;
+            case OVULATION: case DANGER: return Level.DANGER;
+            case CAUTION: return Level.CAUTION;
+            case SAFE: return Level.SAFE;
+            default: return Level.NONE;
+        }
+    }
+
+    /** Recent cycles (up to 12) without obvious outliers (more than 10 days from the middle one). */
+    static List<Integer> usableCycles(List<Integer> cycles) {
+        List<Integer> recent = new ArrayList<>(cycles.subList(Math.max(0, cycles.size() - 12), cycles.size()));
+        if (recent.size() < 4) return recent;
+        List<Integer> sorted = new ArrayList<>(recent);
+        Collections.sort(sorted);
+        double med = sorted.size() % 2 == 1 ? sorted.get(sorted.size() / 2)
+                : (sorted.get(sorted.size() / 2 - 1) + sorted.get(sorted.size() / 2)) / 2.0;
+        List<Integer> keep = new ArrayList<>();
+        for (int c : recent) if (Math.abs(c - med) <= 10) keep.add(c);
+        return keep;
     }
 
     /** All period days, with an open period running to today. */
@@ -118,10 +237,18 @@ public final class CycleLogic {
         r.avgPeriod = doneLens.isEmpty() ? d.per : meanLast(doneLens, 6);
         r.last = r.periods.isEmpty() ? null : r.periods.get(r.periods.size() - 1);
         r.inPeriod = days.contains(t);
+        r.today = t;
+        List<Integer> used = usableCycles(r.cycles);
+        r.cyclesUsed = used.size();
+        r.shortest = used.isEmpty() ? r.avgCycle : Collections.min(used);
+        r.longest = used.isEmpty() ? r.avgCycle : Collections.max(used);
+        // with fewer than 3 cycles we know little: assume at least 4 days of give either way
+        if (used.size() < 3) { r.shortest = Math.min(r.shortest, r.avgCycle - 4); r.longest = Math.max(r.longest, r.avgCycle + 4); }
         if (r.last != null) {
             r.cycleDay = t - r.last.start + 1;
             r.next = r.last.start + r.avgCycle;
             if (!r.inPeriod && r.next <= t) r.late = t - r.next;
+            r.overdue = !r.inPeriod && r.next <= t;
             // Estimates: ovulation about 14 days before the next period.
             for (int k = 1; k <= 6; k++) {
                 int s = r.last.start + r.avgCycle * k;
