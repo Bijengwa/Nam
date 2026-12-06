@@ -142,6 +142,7 @@ public class LockActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        Store.screenStarted();
         if (ready && animated) startIdle();
     }
 
@@ -149,6 +150,7 @@ public class LockActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         stopIdle();
+        Store.screenStopped(this);
     }
 
     @Override

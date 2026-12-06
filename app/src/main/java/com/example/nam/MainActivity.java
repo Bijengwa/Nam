@@ -10,7 +10,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -65,8 +64,6 @@ public class MainActivity extends AppCompatActivity {
     private static final String[] ALCOHOL = DayLog.ALCOHOL;
     private static final String[] EXERCISE = DayLog.EXERCISE;
     private static final String[] MOOD = DayLog.MOOD;
-    /** Ask for the word again after the app was away this long. */
-    private static final long RELOCK_MS = 60_000;
 
     private AppData data;
     private FrameLayout content;
@@ -105,6 +102,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         if (!Store.unlocked) { goLock(); return; }
         Store.protectScreen(this);
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false); // no picture of the app in Recents
         setContentView(R.layout.activity_main);
         View root = findViewById(R.id.mainRoot);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
@@ -127,25 +125,22 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        Store.screenStarted();
+        if (isFinishing()) return;
+        if (!Store.unlocked) { goLock(); return; } // the app was left: the word is asked again, every time
         // shared data: follow the partner list and redraw when the partner's phone changes something
         Sync.onRemoteChange = () -> { data = Store.data(this); render(); };
         Cloud.watch(this);
         Sync.reconcile(this);
         data = Store.data(this);
-        if (Store.leftAt > 0 && SystemClock.elapsedRealtime() - Store.leftAt > RELOCK_MS) {
-            Store.unlocked = false;
-            Store.leftAt = 0;
-            goLock();
-        } else if (content != null) {
-            render(); // the day may have changed
-        }
+        if (content != null) render(); // the day may have changed
     }
 
     @Override
     protected void onStop() {
         super.onStop();
         Sync.onRemoteChange = null;
-        if (!isChangingConfigurations()) Store.leftAt = SystemClock.elapsedRealtime();
+        Store.screenStopped(this);
     }
 
     private void goLock() {
@@ -1082,15 +1077,16 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout share = Ui.actionRow(this, "Share a backup", R.color.berry);
         Ui.tappable(share, v -> {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, data.toJson());
+            Store.holdForExternal();
             startActivity(Intent.createChooser(i, "Save backup"));
         });
         LinearLayout load = Ui.actionRow(this, "Load a backup", R.color.berry);
         Ui.tappable(load, v -> loadBackup());
         LinearLayout importP = Ui.actionRow(this, "Import from Excel or CSV", R.color.berry);
-        Ui.tappable(importP, v -> openPeriodsCsv.launch(new String[]{
+        Ui.tappable(importP, v -> { Store.holdForExternal(); openPeriodsCsv.launch(new String[]{
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "text/csv", "text/comma-separated-values", "text/plain",
-                "application/csv", "application/vnd.ms-excel", "application/octet-stream"}));
+                "application/csv", "application/vnd.ms-excel", "application/octet-stream"}); });
         LinearLayout exportAll = Ui.actionRow(this, "Export everything (CSV files, zip)", R.color.berry);
         Ui.tappable(exportAll, v -> confirmExport(true));
         LinearLayout exportIntim = Ui.actionRow(this, "Export Intimacy log (CSV)", R.color.berry);
@@ -1148,6 +1144,7 @@ public class MainActivity extends AppCompatActivity {
             if (on && Build.VERSION.SDK_INT >= 33
                     && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 pendingFlag = key;
+                Store.holdForExternal();
                 askNotify.launch(Manifest.permission.POST_NOTIFICATIONS);
                 b.setChecked(false);
                 return;
@@ -1201,13 +1198,13 @@ public class MainActivity extends AppCompatActivity {
                             java.util.Map<String, AppData> all = new java.util.LinkedHashMap<>();
                             for (Cloud.Partner p : spaces) all.put(Cloud.label(p), Store.dataOf(this, p.coupleId));
                             exportBytes = ExportCsv.zipAll(all, t);
-                            saveZip.launch("nam_export" + who + "_" + stamp + ".zip");
+                            Store.holdForExternal(); saveZip.launch("nam_export" + who + "_" + stamp + ".zip");
                         } else if (everything) {
                             exportBytes = ExportCsv.zip(data, t);
-                            saveZip.launch("nam_export" + who + "_" + stamp + ".zip");
+                            Store.holdForExternal(); saveZip.launch("nam_export" + who + "_" + stamp + ".zip");
                         } else {
                             exportBytes = ExportCsv.bytes(ExportCsv.intimacy(data, t));
-                            saveCsv.launch("nam_intimacy" + who + "_" + stamp + ".csv");
+                            Store.holdForExternal(); saveCsv.launch("nam_intimacy" + who + "_" + stamp + ".csv");
                         }
                     } catch (IOException e) {
                         Toast.makeText(this, "Could not prepare the export.", Toast.LENGTH_LONG).show();

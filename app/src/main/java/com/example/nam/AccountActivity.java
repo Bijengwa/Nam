@@ -54,6 +54,9 @@ public class AccountActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        Store.screenStarted();
+        if (isFinishing()) return;
+        if (!Store.unlocked) { startActivity(new Intent(this, LockActivity.class)); finish(); return; }
         Cloud.onPartnersChanged = this::render;
         Cloud.watch(this);
     }
@@ -62,6 +65,7 @@ public class AccountActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         if (Cloud.onPartnersChanged != null) Cloud.onPartnersChanged = null;
+        Store.screenStopped(this);
     }
 
     private void render() {

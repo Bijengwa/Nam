@@ -3,6 +3,7 @@ package com.example.nam;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -24,10 +25,37 @@ public final class Store {
     private static final java.util.Map<String, AppData> cache = new java.util.HashMap<>();
     /** True after the right word was given in this run of the app. */
     public static boolean unlocked = false;
-    /** When the app last went to the background. */
-    public static long leftAt = 0;
+    /** How many of the app's own screens (word, main, account) are on screen right now. */
+    static int shown = 0;
+    private static long holdUntil = 0;
+    /** The most time a file picker or share sheet may keep the app unlocked while it is open. */
+    private static final long EXTERNAL_MS = 5 * 60_000L;
 
     private Store() {}
+
+    // ---------- lock on close ----------
+    // The word is asked again every time the app is left: Home, Recents, swiping it away, the screen going off.
+    // There is no grace period. Two things do not count as leaving: moving between the app's own screens, and the
+    // file picker or share sheet the app itself opens (call holdForExternal() just before opening one).
+
+    /** Call from onStart of every screen that shows private data (or the word screen). */
+    public static void screenStarted() {
+        shown++;
+        holdUntil = 0;
+    }
+
+    /** Call from onStop of the same screens. Locks when the last of them is gone, unless the app opened a picker/sheet. */
+    public static void screenStopped(Activity a) {
+        shown = Math.max(0, shown - 1);
+        if (shown > 0 || a.isChangingConfigurations()) return;
+        if (SystemClock.elapsedRealtime() < holdUntil) return;
+        unlocked = false;
+    }
+
+    /** The app is about to open a file picker, a share sheet or a permission box: do not lock for that. */
+    public static void holdForExternal() {
+        holdUntil = SystemClock.elapsedRealtime() + EXTERNAL_MS;
+    }
 
     private static SharedPreferences prefs(Context c) {
         return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
