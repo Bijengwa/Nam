@@ -75,14 +75,15 @@ public class ScreensTest {
     /**
      * The History crash on the phone: a Material 3 switch inside the old MaterialComponents theme
      * asked SwitchCompat to draw on/off text that was null (NPE in StaticLayout during measure).
-     * Every switch (now on the More tab) must either not show text or have that text.
+     * Every switch (now in More → Notifications) must either not show text or have that text.
      */
     @Test
     public void switchesNeverDrawNullText() {
         MainActivity a = open();
         showTab(a, R.id.nav_more);
+        TestViews.tap(a.findViewById(R.id.content), "Notifications"); // the switches live in the Notifications sheet
         int[] found = {0};
-        visit(a.findViewById(R.id.content), v -> {
+        visit(TestViews.sheet(), v -> {
             if (v instanceof SwitchCompat) {
                 SwitchCompat s = (SwitchCompat) v;
                 found[0]++;
@@ -90,7 +91,7 @@ public class ScreensTest {
                         !s.getShowText() || (s.getTextOn() != null && s.getTextOff() != null));
             }
         });
-        assertTrue("no switches found on More", found[0] > 0);
+        assertTrue("no switches found in Notifications", found[0] > 0);
     }
 
     private interface Visit { void on(View v); }

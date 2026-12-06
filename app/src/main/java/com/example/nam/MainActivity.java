@@ -83,6 +83,7 @@ public class MainActivity extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.CreateDocument("text/csv"), this::writeExport);
     private final ActivityResultLauncher<String[]> openPeriodsCsv =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::importPeriods);
+    private Runnable notifyRefresh; // redraws the notifications sheet after the permission answer
     private String pendingFlag;    // reminder switch waiting for the notification permission
     private final ActivityResultLauncher<String> askNotify =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> {
@@ -95,6 +96,7 @@ public class MainActivity extends AppCompatActivity {
                 } else {
                     Toast.makeText(this, "Notifications are blocked. Allow them for this app in the phone settings.", Toast.LENGTH_LONG).show();
                 }
+                if (this.notifyRefresh != null) this.notifyRefresh.run();
                 render();
             });
 
@@ -1295,31 +1297,52 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // =================== More ===================
+    /** Account, preferences, privacy and data, as short grouped menus. Details open in sheets or screens. */
     private void moreTab(LinearLayout col, CycleLogic.Result r, int t) {
         col.addView(Ui.eyebrow(this, "Settings and data"));
         col.addView(Ui.largeTitle(this, "More"));
         partnerSwitch(col);
 
-        // ----- account and sharing
+        // ----- account
         col.addView(Ui.header(this, "Account"));
         LinearLayout ag = Ui.group(this);
-        int linked = Cloud.spaces(this).size();
-        String acc = !Cloud.available(this) ? "Off" : !Cloud.signedIn(this) ? "Sign in"
-                : Store.LOCAL.equals(Cloud.spaces(this).get(0).coupleId) ? "Not linked" : linked > 1 ? linked + " partners" : "Linked";
-        LinearLayout account = Ui.row(this, "Account and sharing", acc, true);
+        List<Cloud.Partner> spaces = Cloud.spaces(this);
+        boolean on = Cloud.available(this), in = on && Cloud.signedIn(this);
+        boolean linked = in && !spaces.isEmpty() && !Store.LOCAL.equals(spaces.get(0).coupleId);
+        String acc = !on ? "Off" : !in ? "Sign in" : linked ? "Signed in" : "Not linked";
+        LinearLayout account = menuRow("Account and sharing", "Sign in, invite code, link your phones", acc);
         Ui.tappable(account, v -> startActivity(new Intent(this, AccountActivity.class)));
         Ui.add(ag, account);
+        String partner = !linked ? "Not connected" : spaces.size() > 1 ? spaces.size() + " partners" : Cloud.label(spaces.get(0));
+        LinearLayout partnerRow = menuRow("Partner connection", linked ? (spaces.size() > 1 ? "Showing " + currentLabel() + " · tap to switch" : "Shared between your two phones")
+                : "Data stays on this phone only", partner);
+        Ui.tappable(partnerRow, v -> { if (spaces.size() > 1) choosePartner(spaces); else startActivity(new Intent(this, AccountActivity.class)); });
+        Ui.add(ag, partnerRow);
         col.addView(ag);
 
-        // ----- settings
-        col.addView(Ui.header(this, "Settings"));
+        // ----- preferences
+        col.addView(Ui.header(this, "Preferences"));
+        LinearLayout pg = Ui.group(this);
+        LinearLayout cyc = menuRow("Usual cycle length", "Used until two or more periods are logged", data.cyc + " days");
+        Ui.tappable(cyc, v -> lengthSheet(true));
+        Ui.add(pg, cyc);
+        LinearLayout per = menuRow("Usual period length", "Used until a period has been logged", data.per + " days");
+        Ui.tappable(per, v -> lengthSheet(false));
+        Ui.add(pg, per);
+        int ons = 0;
+        for (String k : new String[]{Reminders.K_LOG, Reminders.K_WINDOW, Reminders.K_PERIOD}) if (Reminders.on(this, k, Store.space(this))) ons++;
+        LinearLayout notif = menuRow("Notifications", "Evening nudge, fertile window, period", ons == 0 ? "Off" : ons + " on");
+        Ui.tappable(notif, v -> notificationsSheet());
+        Ui.add(pg, notif);
+        col.addView(pg);
+
+        // ----- privacy
+        col.addView(Ui.header(this, "Privacy"));
         LinearLayout sg = Ui.group(this);
-        Ui.add(sg, stepper("Usual cycle length", data.cyc, 15, 60, v -> { data.cyc = v; changed(); }));
-        Ui.add(sg, stepper("Usual period length", data.per, 1, 14, v -> { data.per = v; changed(); }));
-        LinearLayout word = Ui.row(this, "Change secret word", null, true);
+        LinearLayout word = menuRow("Change secret word", "The word that opens the app", null);
         Ui.tappable(word, v -> startActivity(new Intent(this, LockActivity.class).putExtra(LockActivity.EXTRA_CHANGE, true)));
         Ui.add(sg, word);
-        LinearLayout lockNow = Ui.row(this, "Lock now", null, true);
+        LinearLayout lockNow = menuRow("Lock now", "Ask for the word right away", null);
         Ui.tappable(lockNow, v -> { Store.unlocked = false; goLock(); });
         Ui.add(sg, lockNow);
         if (Cloud.signedIn(this)) {
@@ -1328,36 +1351,27 @@ public class MainActivity extends AppCompatActivity {
             Ui.add(sg, out);
         }
         col.addView(sg);
-        col.addView(Ui.footer(this, "The usual lengths are used until two or more periods have been logged."));
-
-        // ----- notifications
-        col.addView(Ui.header(this, "Notifications"));
-        LinearLayout ng = Ui.group(this);
-        Ui.add(ng, reminderRow(Notify.LOG, "Evening nudge to log", "21:00", Reminders.K_LOG));
-        Ui.add(ng, reminderRow(Notify.WINDOW, "Fertile window starts", "09:00", Reminders.K_WINDOW));
-        Ui.add(ng, reminderRow(Notify.PERIOD, w("Her period expected"), "09:00", Reminders.K_PERIOD));
-        col.addView(ng);
-        col.addView(Ui.footer(this, "Every notification says only \"" + Notify.TEXT + "\". The small icon tells you which one it is."));
+        col.addView(Ui.footer(this, "The app locks every time it is closed or left."));
 
         // ----- data
-        col.addView(Ui.header(this, "Your data"));
+        col.addView(Ui.header(this, "Data management"));
         LinearLayout dg = Ui.group(this);
-        LinearLayout share = Ui.actionRow(this, "Share a backup", R.color.berry);
+        LinearLayout share = menuRow("Share a backup", "All data as text, to keep somewhere private", null);
         Ui.tappable(share, v -> {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, data.toJson());
             Store.holdForExternal();
             startActivity(Intent.createChooser(i, "Save backup"));
         });
-        LinearLayout load = Ui.actionRow(this, "Load a backup", R.color.berry);
+        LinearLayout load = menuRow("Load a backup", "Replaces the data now in the app", null);
         Ui.tappable(load, v -> loadBackup());
-        LinearLayout importP = Ui.actionRow(this, "Import from Excel or CSV", R.color.berry);
+        LinearLayout importP = menuRow("Import from Excel or CSV", "Adds periods, Intimacy and habits; nothing is replaced", null);
         Ui.tappable(importP, v -> { Store.holdForExternal(); openPeriodsCsv.launch(new String[]{
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "text/csv", "text/comma-separated-values", "text/plain",
                 "application/csv", "application/vnd.ms-excel", "application/octet-stream"}); });
-        LinearLayout exportAll = Ui.actionRow(this, "Export everything (CSV files, zip)", R.color.berry);
+        LinearLayout exportAll = menuRow("Export everything", "CSV files in one zip", null);
         Ui.tappable(exportAll, v -> confirmExport(true));
-        LinearLayout exportIntim = Ui.actionRow(this, "Export Intimacy log (CSV)", R.color.berry);
+        LinearLayout exportIntim = menuRow("Export Intimacy log", "One CSV file", null);
         Ui.tappable(exportIntim, v -> confirmExport(false));
         Ui.add(dg, share);
         Ui.add(dg, load);
@@ -1383,6 +1397,76 @@ public class MainActivity extends AppCompatActivity {
         Ui.add(wg, wipe);
         col.addView(wg, lp(0, Ui.GAP * 3, 0, 0));
         col.addView(Ui.footer(this, w("Predictions are simple averages from her own history. They can be wrong. This app is not a birth control method or medical advice.")));
+    }
+
+    /** A menu row: title with a short grey description under it, an optional value, and a chevron. */
+    private LinearLayout menuRow(String title, String desc, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(Ui.ROW_MIN + 8));
+        row.setPadding(dp(Ui.SIDE), dp(Ui.GAP + 2), dp(Ui.SIDE), dp(Ui.GAP + 2));
+        LinearLayout left = column();
+        left.addView(Ui.text(this, title, 17, R.color.ink, Ui.REGULAR));
+        if (desc != null) left.addView(Ui.text(this, desc, 13, R.color.mute, Ui.REGULAR), lp(0, 2, 0, 0));
+        row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (value != null) {
+            TextView v = Ui.text(this, value, 15, R.color.mute, Ui.REGULAR);
+            v.setGravity(Gravity.END);
+            v.setMaxLines(1);
+            v.setEllipsize(TextUtils.TruncateAt.END);
+            v.setMaxWidth(dp(140));
+            v.setPadding(dp(Ui.GAP), 0, 0, 0);
+            row.addView(v);
+        }
+        row.addView(Ui.chevron(this));
+        row.setContentDescription(title + (value != null ? ", " + value : "") + (desc != null ? ". " + desc : ""));
+        return row;
+    }
+
+    /** Usual cycle or period length, changed with − and +. Saved at once. */
+    private void lengthSheet(boolean cycle) {
+        LinearLayout[] holder = new LinearLayout[1];
+        BottomSheetDialog sheet = sheet(holder);
+        LinearLayout col = holder[0];
+        col.addView(Ui.text(this, cycle ? "Usual cycle length" : "Usual period length", 24, R.color.ink, Ui.BOLD), lp(4, 0, 0, Ui.GAP));
+        LinearLayout g = Ui.group(this);
+        col.addView(g);
+        Runnable[] draw = new Runnable[1];
+        draw[0] = () -> {
+            g.removeAllViews();
+            if (cycle) Ui.add(g, stepper("Days", data.cyc, 15, 60, v -> { data.cyc = v; Store.save(this); draw[0].run(); }));
+            else Ui.add(g, stepper("Days", data.per, 1, 14, v -> { data.per = v; Store.save(this); draw[0].run(); }));
+        };
+        draw[0].run();
+        col.addView(Ui.footer(this, cycle ? w("From the first day of one period to the first day of the next. Once she has logged two or more periods, her own average is used instead.")
+                : w("How many days her period usually lasts. Once she has logged a period, her own average is used instead.")));
+        MaterialButton done = Ui.filled(this, "Done");
+        done.setOnClickListener(v -> sheet.dismiss());
+        col.addView(done, weightless(0, Ui.GAP * 3, 0, 0, dp(52)));
+        sheet.setOnDismissListener(d -> render());
+        sheet.show();
+    }
+
+    private void notificationsSheet() {
+        LinearLayout[] holder = new LinearLayout[1];
+        BottomSheetDialog sheet = sheet(holder);
+        LinearLayout col = holder[0];
+        col.addView(Ui.text(this, "Notifications", 24, R.color.ink, Ui.BOLD), lp(4, 0, 0, Ui.GAP));
+        LinearLayout ng = Ui.group(this);
+        col.addView(ng);
+        notifyRefresh = () -> {
+            ng.removeAllViews();
+            Ui.add(ng, reminderRow(Notify.LOG, "Evening nudge to log", "21:00", Reminders.K_LOG));
+            Ui.add(ng, reminderRow(Notify.WINDOW, "Fertile window starts", "09:00", Reminders.K_WINDOW));
+            Ui.add(ng, reminderRow(Notify.PERIOD, w("Her period expected"), "09:00", Reminders.K_PERIOD));
+        };
+        notifyRefresh.run();
+        col.addView(Ui.footer(this, "Every notification says only \"" + Notify.TEXT + "\". The small icon tells you which one it is."));
+        MaterialButton done = Ui.filled(this, "Done");
+        done.setOnClickListener(v -> sheet.dismiss());
+        col.addView(done, weightless(0, Ui.GAP * 3, 0, 0, dp(52)));
+        sheet.setOnDismissListener(d -> { notifyRefresh = null; render(); });
+        sheet.show();
     }
 
     /** One notification switch with its icon. Turning one on asks for the notification permission if needed. */
