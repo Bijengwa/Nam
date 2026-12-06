@@ -1086,8 +1086,10 @@ public class MainActivity extends AppCompatActivity {
         });
         LinearLayout load = Ui.actionRow(this, "Load a backup", R.color.berry);
         Ui.tappable(load, v -> loadBackup());
-        LinearLayout importP = Ui.actionRow(this, "Import past periods (CSV)", R.color.berry);
-        Ui.tappable(importP, v -> openPeriodsCsv.launch(new String[]{"text/csv", "text/comma-separated-values", "text/plain",
+        LinearLayout importP = Ui.actionRow(this, "Import from Excel or CSV", R.color.berry);
+        Ui.tappable(importP, v -> openPeriodsCsv.launch(new String[]{
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "text/csv", "text/comma-separated-values", "text/plain",
                 "application/csv", "application/vnd.ms-excel", "application/octet-stream"}));
         LinearLayout exportAll = Ui.actionRow(this, "Export everything (CSV files, zip)", R.color.berry);
         Ui.tappable(exportAll, v -> confirmExport(true));
@@ -1228,38 +1230,48 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** A periods CSV was picked: show what was found, add it only after a yes. */
+    /** An Excel (.xlsx) or CSV file was picked: show what was found, add it only after a yes. */
     private void importPeriods(Uri uri) {
         if (uri == null) return; // cancelled
-        String text;
+        byte[] bytes;
         try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
             if (in == null) throw new IOException("no stream");
             java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
             byte[] b = new byte[8192];
-            for (int n; (n = in.read(b)) > 0 && buf.size() < 1_000_000; ) buf.write(b, 0, n);
-            text = buf.toString("UTF-8");
+            for (int n; (n = in.read(b)) > 0 && buf.size() < 8_000_000; ) buf.write(b, 0, n);
+            bytes = buf.toByteArray();
         } catch (IOException e) {
             Toast.makeText(this, "Could not read the file.", Toast.LENGTH_LONG).show();
             return;
         }
         int t = CycleLogic.today();
-        ImportCsv.Result res = ImportCsv.periods(text, t, data.per);
-        if (res.periods.isEmpty()) {
-            dialog().setTitle("No periods found")
-                    .setMessage("The file needs a start and an end date on each line, like the periods.csv export:\nstart,end\n2026-02-09,2026-02-15")
+        ImportBook book;
+        try {
+            book = ImportBook.read(bytes, t, data.per);
+        } catch (IOException | RuntimeException e) {
+            dialog().setTitle("Could not read the file")
+                    .setMessage("Pick an Excel file (.xlsx) with a sheet named Periods, or a CSV file in the periods.csv format.")
                     .setPositiveButton("OK", null).show();
             return;
         }
+        if (book.isEmpty()) {
+            dialog().setTitle("No periods found")
+                    .setMessage("Excel: a sheet named Periods with the columns start,end (dates).\nCSV: the periods.csv format:\nstart,end\n2026-02-09,2026-02-15")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        ImportCsv.Result res = book.periods;
         String first = CycleLogic.niceYear(res.periods.get(0)[0]), last = CycleLogic.niceYear(res.periods.get(res.periods.size() - 1)[0]);
+        int fresh = book.newPeriodDays(data);
         String msg = res.periods.size() + (res.periods.size() == 1 ? " period" : " periods") + " (" + res.days() + " days), from "
-                + first + " to " + last + "."
-                + (res.badLines.isEmpty() ? "" : "\n" + res.badLines.size() + " line(s) could not be read and will be skipped.")
+                + first + " to " + last + ". " + (fresh == 0 ? "All of these days are already marked." : fresh + " of the days are new.")
+                + (res.badLines.isEmpty() ? "" : "\n" + res.badLines.size() + " row(s) could not be read and will be skipped.")
                 + "\n\nThey are added to " + (Cloud.spaces(this).size() > 1 ? currentLabel() + "'s" : w("her")) + " history. Days already marked stay as they are.";
-        dialog().setTitle("Import periods?")
+        dialog().setTitle("Import from " + (book.xlsx ? "Excel" : "CSV") + "?")
                 .setMessage(msg)
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Import", (d, x) -> {
-                    int added = ImportCsv.addTo(data, res);
+                    int added = book.apply(data);
                     changed();
                     Toast.makeText(this, added == 0 ? "Nothing new: those days were already marked." : "Added " + added + " period days.", Toast.LENGTH_LONG).show();
                 })
