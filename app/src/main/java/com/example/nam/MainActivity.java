@@ -219,9 +219,10 @@ public class MainActivity extends AppCompatActivity {
                 sub = (ph.left() > 0 ? ph.left() + " left" : "last day") + " \u00b7 Cycle day " + r.cycleDay;
             } else {
                 top = "Cycle day"; big = String.valueOf(r.cycleDay);
-                sub = n == 0 ? "Period expected today" : "Next period in " + n + (n == 1 ? " day" : " days");
+                sub = n > 0 ? "Next period in " + n + (n == 1 ? " day" : " days") : "Period expected any day";
             }
-            status = "Next period expected around " + CycleLogic.nice(r.next) + (CycleLogic.inFertileWindow(r, t) ? ". Today may be a fertile day." : ".");
+            status = (n > 0 ? "Next period likely " : "Period expected by ") + (n > 0 ? CycleLogic.niceRange(r.next, r.nextLate) : CycleLogic.nice(r.nextLate))
+                    + (CycleLogic.inFertileWindow(r, t) ? ". Today may be a fertile day." : ".");
         }
 
         FrameLayout ringBox = new FrameLayout(this);
@@ -280,7 +281,7 @@ public class MainActivity extends AppCompatActivity {
         String[][] items = {
                 {r.avgCycle + " days", "Average cycle" + (r.cycles.isEmpty() ? " (default)" : "")},
                 {r.avgPeriod + " days", "Average period" + (r.doneCount == 0 ? " (default)" : "")},
-                {r.hasData() ? (r.late > 0 ? r.late + " days late" : CycleLogic.nice(r.next)) : "–", "Next period"},
+                {r.hasData() ? (r.late > 0 ? r.late + " days late" : CycleLogic.niceRange(r.next, r.nextLate)) : "–", "Next period (likely)"},
                 {r.cycles.isEmpty() ? "–" : CycleLogic.min(r.cycles) + "–" + CycleLogic.max(r.cycles) + " days", "Shortest to longest cycle"}};
         for (int i = 0; i < 4; i += 2) {
             LinearLayout row = new LinearLayout(this);
@@ -332,8 +333,7 @@ public class MainActivity extends AppCompatActivity {
         }
         int[] nd = r.nextRun(t, CycleLogic.Level.DANGER);
         Ui.add(g, Ui.row(this, "Next danger days", nd == null ? "–" : CycleLogic.niceRange(nd[0], nd[1]), false));
-        Ui.add(g, Ui.row(this, w("Next period"), r.overdue ? "late, any day" : r.inPeriod ? "~" + CycleLogic.nice(r.next)
-                : "~" + CycleLogic.niceRange(r.next, r.next + r.avgPeriod - 1), false));
+        Ui.add(g, Ui.row(this, w("Next period"), r.overdue ? "late, any day" : "likely " + CycleLogic.niceRange(r.next, r.nextLate), false));
         if (now == CycleLogic.Level.SAFE) {
             Ui.add(g, Ui.row(this, "Safe until", CycleLogic.nice(r.runAt(t)[1]), false));
         } else {
@@ -346,7 +346,7 @@ public class MainActivity extends AppCompatActivity {
 
         col.addView(Ui.header(this, "Coming up"));
         for (int n = 1; n <= 3; n++) {
-            int a = r.upcomingStart(n), b = a + r.avgCycle - 1;
+            int a = r.upcomingStart(n), b = a + r.cycleEst - 1;
             col.addView(Ui.text(this, w("Her cycle ") + n + " \u00b7 " + CycleLogic.nice(a) + " to " + CycleLogic.nice(b), 13, R.color.mute, Ui.MEDIUM),
                     lp(Ui.SIDE, 0, 0, Ui.GAP / 2));
             LinearLayout cg = Ui.group(this);

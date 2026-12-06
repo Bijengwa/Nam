@@ -183,7 +183,8 @@ public class CycleLogicTest {
         assertEquals(33, r.longest);
         int a = S + 120;
         assertEquals(CycleLogic.Kind.SAFE, r.kindOf(a + 4));
-        assertEquals(CycleLogic.Kind.SAFE, r.kindOf(a + 8));
+        assertEquals(CycleLogic.Kind.SAFE, r.kindOf(a + 7));
+        assertEquals(CycleLogic.Kind.CAUTION, r.kindOf(a + 8));   // 2 days before the danger window (estimate 29: starts a+10)
         assertEquals(CycleLogic.Kind.CAUTION, r.kindOf(a + 9));
         assertEquals(CycleLogic.Kind.CAUTION, r.kindOf(a + 21));
     }
@@ -215,8 +216,10 @@ public class CycleLogicTest {
         assertEquals(CycleLogic.Kind.EXPECTED, before.kindOf(S + 112));
         CycleLogic.addPeriod(d, S + 90, S + 93, S + 95); // came 6 days late
         CycleLogic.Result after = CycleLogic.calc(d, S + 95);
-        assertEquals(30, after.avgCycle);
-        assertEquals(S + 120, after.next);
+        assertEquals(30, after.avgCycle);                       // the plain average is still shown
+        assertEquals(S + 118, after.next);                      // but the estimate is the earlier 28 (median of 28, 28, 34)
+        assertEquals(S + 120, after.nextLate);
+        assertEquals(CycleLogic.Kind.EXPECTED, after.kindOf(S + 118));
         assertEquals(CycleLogic.Kind.EXPECTED, after.kindOf(S + 120));
         assertTrue(after.kindOf(S + 112) != CycleLogic.Kind.EXPECTED);
     }
@@ -289,5 +292,69 @@ public class CycleLogicTest {
         CycleLogic.Phase p = r.phaseOf(S + 87);
         assertEquals(3, p.n);
         assertEquals(4, p.total);
+    }
+
+    // ---------- predicting the next period from recent cycles ----------
+    /** Cycles 29, 31, 35, 32, 30, 28 (made-up numbers): median of 6 = 30.5, average of last 3 = 30, average of 6 = 30.8. */
+    private static AppData recentlyShortening() {
+        AppData d = new AppData();
+        int[] gaps = {0, 29, 31, 35, 32, 30, 28};
+        int at = 0;
+        for (int g : gaps) {
+            at += g;
+            for (int i = 0; i < 4; i++) d.days.add(S + at + i);
+        }
+        return d;
+    }
+
+    private static int lastStart(AppData d) { return CycleLogic.calc(d, S + 1000).last.start; }
+
+    @Test
+    public void nextPeriodIsTheEarlierOfMedianOfSixAndAverageOfLastThree() {
+        AppData d = recentlyShortening();
+        int ls = S + 185;                                       // 29+31+35+32+30+28 = 185
+        CycleLogic.Result r = CycleLogic.calc(d, ls + 5);
+        assertEquals(ls, r.last.start);
+        assertEquals(31, r.avgCycle);                           // plain average of 6 (30.8)
+        assertEquals(30, r.cycleEst);                           // earliest of 30.5 and 30
+        assertEquals(31, r.cycleLate);                          // latest of 30.5, 30, 30.8 (rounded)
+        assertEquals(ls + 30, r.next);
+        assertEquals(ls + 31, r.nextLate);
+    }
+
+    @Test
+    public void steadyCyclesGiveOnePlainDate() {
+        CycleLogic.Result r = CycleLogic.calc(regular(), S + 60);
+        assertEquals(28, r.cycleEst);
+        assertEquals(28, r.cycleLate);
+        assertEquals(r.next, r.nextLate);
+    }
+
+    @Test
+    public void dangerCoversOvulationForTheEarliestAndLatestStart() {
+        CycleLogic.Result r = CycleLogic.calc(recentlyShortening(), S + 190);
+        int oe = r.next - 14, ol = r.nextLate - 14;             // two days that ovulation may fall on
+        assertEquals(CycleLogic.Kind.OVULATION, r.kindOf(oe));
+        assertEquals(CycleLogic.Kind.OVULATION, r.kindOf(ol));
+        assertEquals(CycleLogic.Kind.DANGER, r.kindOf(oe - 5));
+        assertEquals(CycleLogic.Kind.DANGER, r.kindOf(ol + 1));
+        assertEquals(CycleLogic.Kind.CAUTION, r.kindOf(oe - 6));
+        assertEquals(CycleLogic.Kind.CAUTION, r.kindOf(ol + 2));
+    }
+
+    @Test
+    public void theExpectedPeriodIsARangeAndNotLateInsideIt() {
+        AppData d = recentlyShortening();
+        CycleLogic.Result r = CycleLogic.calc(d, S + 185 + 30);   // the earliest day it may start, not started
+        assertTrue(!r.overdue);
+        assertEquals(0, r.late);
+        assertEquals(CycleLogic.Kind.EXPECTED, r.kindOf(r.next));
+        assertEquals(CycleLogic.Kind.EXPECTED, r.kindOf(r.nextLate + 3));         // 4 days of period after the latest start
+        assertTrue(r.kindOf(r.nextLate + 4) != CycleLogic.Kind.EXPECTED);
+        CycleLogic.Result inside = CycleLogic.calc(d, r.nextLate);
+        assertTrue(!inside.overdue);
+        CycleLogic.Result after = CycleLogic.calc(d, r.nextLate + 1);
+        assertTrue(after.overdue);                                // past even the latest start
+        assertEquals(after.today - after.next, after.late);
     }
 }

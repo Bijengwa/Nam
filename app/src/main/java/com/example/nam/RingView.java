@@ -66,7 +66,7 @@ public class RingView extends View {
         box.set(pad, pad, getWidth() - pad, getHeight() - pad);
         c.drawArc(box, 0, 360, false, base);
         if (r == null || !r.hasData()) return;
-        int L = r.avgCycle;
+        int L = r.cycleEst;
         int pl = r.inPeriod ? Math.max(r.cycleDay, 1) : (r.last.len > 0 ? r.last.len : r.avgPeriod);
         float pEnd = Math.min(pl, L) - 0.2f;
         if (pEnd > 0.2f) c.drawArc(box, angle(0.2f, L), (pEnd - 0.2f) / L * 360f * progress, false, per);

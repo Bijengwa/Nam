@@ -85,6 +85,14 @@ public final class CycleLogic {
         public final Set<Integer> fertile = new HashSet<>();
         public final Set<Integer> ovulation = new HashSet<>();
         public int avgCycle, avgPeriod, doneCount;
+        /**
+         * The cycle length used to predict the next period: the EARLIEST of the median of her last 6 cycles and
+         * the average of her last 3 (recent cycles count more, and early errs toward protection). cycleLate is
+         * the latest plausible one (the largest of median of 6, average of 3 and average of 6).
+         */
+        public int cycleEst, cycleLate;
+        /** Latest plausible start of the next period (next is the earliest). */
+        public int nextLate = Integer.MIN_VALUE;
         public Period last;
         public boolean inPeriod;
         public int next = Integer.MIN_VALUE, late, cycleDay;
@@ -119,34 +127,41 @@ public final class CycleLogic {
             if (periods.isEmpty()) return Kind.NONE;
             Period f = periods.get(0);
             if (day < f.start) {
-                if (day < f.start - avgCycle) return Kind.NONE;
-                return risk(day, f.start - avgCycle, f.start);
+                if (day < f.start - cycleEst) return Kind.NONE;
+                return risk(day, f.start - cycleEst, f.start, f.start);
             }
             if (day < last.start) {
                 Period p = f;
                 for (Period q : periods) if (q.start <= day) p = q;
                 int len = p.cycle;
-                int nextStart = len >= 15 && len <= 60 ? p.start + len : p.start + avgCycle;
-                return risk(day, p.start, nextStart);
+                int nextStart = len >= 15 && len <= 60 ? p.start + len : p.start + cycleEst;
+                return risk(day, p.start, nextStart, nextStart);
             }
             // a period that is still going on: the days it usually still lasts are expected period days
             if (last.open && day > today && day < last.start + avgPeriod) return Kind.EXPECTED;
+            int width = cycleLate - cycleEst;
             int a1 = overdue ? today : next;
             if (day < a1) {
                 if (overdue && day >= next) return Kind.CAUTION;
-                return risk(day, last.start, next);
+                return risk(day, last.start, next, nextLate);
             }
-            int anchor = a1 + Math.floorDiv(day - a1, avgCycle) * avgCycle;
-            if (day - anchor < avgPeriod) return Kind.EXPECTED;
-            return risk(day, anchor, anchor + avgCycle);
+            int anchor = a1 + Math.floorDiv(day - a1, cycleEst) * cycleEst;
+            // the period may start anywhere from the earliest to the latest plausible day
+            if (day - anchor < width + avgPeriod) return Kind.EXPECTED;
+            return risk(day, anchor, anchor + cycleEst, anchor + cycleLate);
         }
 
-        private Kind risk(int day, int anchor, int nextStart) {
-            int o = nextStart - 14;
-            if (day == o) return Kind.OVULATION;
-            if (day >= o - 5 && day <= o + 1) return Kind.DANGER;
+        /**
+         * nextEarly / nextLate: the earliest and latest plausible first day of the period that ends this cycle.
+         * The danger window must cover ovulation for BOTH, so it is one window from (earliest ovulation - 5)
+         * to (latest ovulation + 1). Ovulation itself is shown from the earliest to the latest day.
+         */
+        private Kind risk(int day, int anchor, int nextEarly, int nextLateStart) {
+            int oe = nextEarly - 14, ol = nextLateStart - 14;
+            if (day >= oe && day <= ol) return Kind.OVULATION;
+            if (day >= oe - 5 && day <= ol + 1) return Kind.DANGER;
             boolean rhythm = day >= anchor + shortest - 19 && day <= anchor + longest - 12;
-            boolean margin = day >= o - 7 && day <= o + 3;
+            boolean margin = day >= oe - 7 && day <= ol + 3;
             return rhythm || margin ? Kind.CAUTION : Kind.SAFE;
         }
 
@@ -186,7 +201,7 @@ public final class CycleLogic {
         /** First day of the expected period that starts the n-th coming cycle (n = 1 is the next one). */
         public int upcomingStart(int n) {
             int a1 = overdue ? today : next;
-            return a1 + (n - 1) * avgCycle;
+            return a1 + (n - 1) * cycleEst;
         }
     }
 
@@ -276,6 +291,7 @@ public final class CycleLogic {
         r.last = r.periods.isEmpty() ? null : r.periods.get(r.periods.size() - 1);
         r.inPeriod = days.contains(t);
         r.today = t;
+        estimateCycle(r, d.cyc);
         List<Integer> used = usableCycles(r.cycles);
         r.cyclesUsed = used.size();
         r.shortest = used.isEmpty() ? r.avgCycle : Collections.min(used);
@@ -284,18 +300,20 @@ public final class CycleLogic {
         if (used.size() < 3) { r.shortest = Math.min(r.shortest, r.avgCycle - 4); r.longest = Math.max(r.longest, r.avgCycle + 4); }
         if (r.last != null) {
             r.cycleDay = t - r.last.start + 1;
-            r.next = r.last.start + r.avgCycle;
-            if (!r.inPeriod && r.next <= t) r.late = t - r.next;
-            r.overdue = !r.inPeriod && r.next <= t;
+            r.next = r.last.start + r.cycleEst;
+            r.nextLate = r.last.start + r.cycleLate;
+            // late = past even the latest plausible start
+            r.overdue = !r.inPeriod && t > r.nextLate;
+            if (r.overdue) r.late = t - r.next;
             // Estimates: ovulation about 14 days before the next period.
             for (int k = 1; k <= 6; k++) {
-                int s = r.last.start + r.avgCycle * k;
+                int s = r.last.start + r.cycleEst * k;
                 int o = s - 14;
                 for (int i = -5; i <= 1; i++) if (o + i > t) r.fertile.add(o + i);
                 if (o > t) r.ovulation.add(o);
                 for (int i = 0; i < r.avgPeriod; i++) {
                     int x = s + i;
-                    if (x > t || (!r.inPeriod && k == 1 && r.next <= t && x >= t)) r.predicted.add(x);
+                    if (x > t || (r.overdue && k == 1 && x >= t)) r.predicted.add(x);
                 }
             }
         }
@@ -309,19 +327,32 @@ public final class CycleLogic {
      */
     public static boolean inFertileWindow(Result r, int day) {
         if (r.periods.isEmpty() || r.all.contains(day)) return false;
-        Period first = r.periods.get(0);
-        if (inWindow(first.start, day)) return true; // the cycle before the first logged period
-        for (Period p : r.periods) {
-            if (p.cycle >= 15 && p.cycle <= 60 && inWindow(p.start + p.cycle, day)) return true;
-        }
-        for (int k = 1; k <= 6; k++) if (inWindow(r.last.start + r.avgCycle * k, day)) return true;
-        return false;
+        return r.levelOf(day) == Level.DANGER;
     }
 
-    /** nextStart: the (real or estimated) first day of the period that ends the cycle. */
-    private static boolean inWindow(int nextStart, int day) {
-        int o = nextStart - 14;
-        return day >= o - 5 && day <= o + 1;
+    /**
+     * Predicts the cycle length. Early = the earliest of (median of the last 6 cycles, average of the last 3),
+     * rounded down. Late = the largest of (median of 6, average of 3, average of 6), rounded. With no cycles yet
+     * both are her usual length.
+     */
+    static void estimateCycle(Result r, int usual) {
+        List<Integer> c = r.cycles;
+        if (c.isEmpty()) { r.cycleEst = r.cycleLate = usual; return; }
+        List<Integer> last6 = new ArrayList<>(c.subList(Math.max(0, c.size() - 6), c.size()));
+        List<Integer> sorted = new ArrayList<>(last6);
+        Collections.sort(sorted);
+        int n = sorted.size();
+        double median = n % 2 == 1 ? sorted.get(n / 2) : (sorted.get(n / 2 - 1) + sorted.get(n / 2)) / 2.0;
+        double avg3 = mean(c.subList(Math.max(0, c.size() - 3), c.size()));
+        double avg6 = mean(last6);
+        r.cycleEst = (int) Math.floor(Math.min(median, avg3) + 1e-9);
+        r.cycleLate = Math.max(r.cycleEst, (int) Math.round(Math.max(median, Math.max(avg3, avg6))));
+    }
+
+    private static double mean(List<Integer> a) {
+        double sum = 0;
+        for (int v : a) sum += v;
+        return sum / a.size();
     }
 
     private static int meanLast(List<Integer> a, int n) {
