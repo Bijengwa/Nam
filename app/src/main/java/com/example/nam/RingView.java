@@ -51,7 +51,9 @@ public class RingView extends View {
 
     @Override
     protected void onMeasure(int w, int h) {
-        int size = Math.min(MeasureSpec.getSize(w), (int) (280 * getResources().getDisplayMetrics().density));
+        android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+        // at most 280 dp; on short screens a bit over a third of the height (never under 250 dp, so the text inside fits)
+        int size = Math.min(MeasureSpec.getSize(w), Math.min((int) (280 * m.density), (int) (Math.max(250, getResources().getConfiguration().screenHeightDp * 0.36f) * m.density)));
         setMeasuredDimension(size, size);
     }
 

@@ -209,7 +209,7 @@ public class MainActivity extends AppCompatActivity {
         partnerSwitch(col);
         LinearLayout card = Ui.card(this);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(dp(Ui.SIDE), dp(Ui.GAP * 3), dp(Ui.SIDE), dp(Ui.SIDE));
+        card.setPadding(dp(Ui.SIDE), dp(Ui.GAP * 2), dp(Ui.SIDE), dp(Ui.GAP));
         col.addView(card);
 
         String top, big, sub, status;
@@ -254,7 +254,7 @@ public class MainActivity extends AppCompatActivity {
         card.addView(ringBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView st = center(Ui.text(this, status, 15, warn ? R.color.berry : R.color.mute, Ui.REGULAR));
-        card.addView(st, lp(Ui.GAP, Ui.GAP * 2, Ui.GAP, Ui.GAP * 2));
+        card.addView(st, lp(Ui.GAP, Ui.GAP, Ui.GAP, Ui.GAP + 4));
 
         String dayWord = pickDay == t ? "today" : pickDay == t - 1 ? "yesterday" : "on " + CycleLogic.nice(pickDay);
         MaterialButton main = Ui.filled(this, (data.open != AppData.NONE ? w("Her period ended ") : w("Her period started ")) + dayWord);
