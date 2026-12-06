@@ -89,4 +89,37 @@ public class CycleLogicTest {
         assertEquals(-1, Encounter.parseTime("9pm"));
         assertEquals("09:05", Encounter.saveTime(9 * 60 + 5));
     }
+
+    @Test
+    public void addPastPeriodFillsEveryDayOnce() {
+        AppData d = new AppData();
+        assertEquals(null, CycleLogic.addPeriod(d, S, S + 4, S + 100));
+        assertEquals(null, CycleLogic.addPeriod(d, S + 2, S + 6, S + 100)); // overlap: no duplicates
+        assertEquals(7, d.days.size());
+        CycleLogic.Result r = CycleLogic.calc(d, S + 100);
+        assertEquals(1, r.periods.size());
+        assertEquals(7, r.periods.get(0).len);
+    }
+
+    @Test
+    public void addPastPeriodRefusesBadRanges() {
+        AppData d = new AppData();
+        assertTrue(CycleLogic.addPeriod(d, S + 5, S + 2, S + 100) != null);   // end before start
+        assertTrue(CycleLogic.addPeriod(d, S, S + 200, S + 100) != null);     // future
+        assertTrue(CycleLogic.addPeriod(d, S, S + 30, S + 100) != null);      // absurdly long
+        assertTrue(d.days.isEmpty());
+    }
+
+    @Test
+    public void wrongPeriodCanBeDeletedAndOneDayRemoved() {
+        AppData d = new AppData();
+        CycleLogic.addPeriod(d, S, S + 4, S + 100);
+        CycleLogic.addPeriod(d, S + 28, S + 32, S + 100);
+        CycleLogic.toggleDay(d, S + 2, S + 100); // remove one day
+        assertFalse(d.days.contains(S + 2));
+        assertEquals(9, d.days.size());
+        CycleLogic.Result r = CycleLogic.calc(d, S + 100);
+        CycleLogic.deletePeriod(d, r.periods.get(r.periods.size() - 1));
+        assertEquals(4, d.days.size());
+    }
 }

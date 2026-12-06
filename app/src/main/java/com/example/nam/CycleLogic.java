@@ -184,6 +184,15 @@ public final class CycleLogic {
         return null;
     }
 
+    /** Add a whole past period (first to last day, both included). Returns an error message, or null when done. */
+    public static String addPeriod(AppData d, int start, int end, int t) {
+        if (end < start) return "The last day must be on or after the first day.";
+        if (end > t) return "Periods can be added only up to today.";
+        if (end - start > 20) return "That is more than 3 weeks. Please check the dates.";
+        for (int x = start; x <= end; x++) d.days.add(x);
+        return null;
+    }
+
     /** Turn one day on or off as a period day. */
     public static void toggleDay(AppData d, int day, int t) {
         if (allDays(d, t).contains(day)) {

@@ -253,6 +253,9 @@ public class MainActivity extends AppCompatActivity {
         when.setContentDescription("Change the day: " + label);
         when.setOnClickListener(v -> pickDate());
         card.addView(when, lp(0, Ui.GAP / 2, 0, 0));
+        MaterialButton past = Ui.plain(this, "Add a past period", R.color.berry);
+        past.setOnClickListener(v -> addPastPeriod());
+        card.addView(past);
         if (flash != null) {
             card.addView(center(Ui.text(this, flash, 14, R.color.mute, Ui.REGULAR)), lp(0, 0, 0, Ui.GAP));
             flash = null;
@@ -290,6 +293,31 @@ public class MainActivity extends AppCompatActivity {
         c.addView(Ui.text(this, s[0], 22, R.color.ink, Ui.BOLD));
         c.addView(Ui.text(this, s[1], 13, R.color.mute, Ui.REGULAR), lp(0, Ui.GAP / 2, 0, 0));
         return c;
+    }
+
+    /** Pick the first and last day of a past period on one calendar; fills all the days in between. */
+    private void addPastPeriod() {
+        int t = CycleLogic.today();
+        com.google.android.material.datepicker.CalendarConstraints limits = new com.google.android.material.datepicker.CalendarConstraints.Builder()
+                .setEnd(t * 86_400_000L)
+                .setValidator(com.google.android.material.datepicker.DateValidatorPointBackward.before(t * 86_400_000L + 86_399_999L))
+                .build();
+        com.google.android.material.datepicker.MaterialDatePicker<androidx.core.util.Pair<Long, Long>> picker =
+                com.google.android.material.datepicker.MaterialDatePicker.Builder.dateRangePicker()
+                        .setTitleText("First and last day of her period")
+                        .setCalendarConstraints(limits)
+                        .setSelection(new androidx.core.util.Pair<>((t - 4) * 86_400_000L, t * 86_400_000L))
+                        .build();
+        picker.addOnPositiveButtonClickListener(sel -> {
+            if (sel == null || sel.first == null || sel.second == null) return;
+            int a = (int) Math.floorDiv(sel.first, 86_400_000L), b = (int) Math.floorDiv(sel.second, 86_400_000L);
+            String err = CycleLogic.addPeriod(data, a, b, CycleLogic.today());
+            if (err != null) { Toast.makeText(this, err, Toast.LENGTH_LONG).show(); return; }
+            flash = "Saved: period from " + CycleLogic.nice(a) + " to " + CycleLogic.nice(b) + ".";
+            Toast.makeText(this, flash, Toast.LENGTH_SHORT).show();
+            changed();
+        });
+        picker.show(getSupportFragmentManager(), "pastPeriod");
     }
 
     private void pickDate() {
@@ -785,6 +813,9 @@ public class MainActivity extends AppCompatActivity {
 
         // ----- periods
         col.addView(Ui.header(this, "Periods"));
+        MaterialButton addPast = Ui.tonal(this, "Add a past period");
+        addPast.setOnClickListener(v -> addPastPeriod());
+        col.addView(addPast, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
         LinearLayout pg = Ui.group(this);
         if (r.periods.isEmpty()) Ui.add(pg, Ui.empty(this, "No periods logged yet.\nMark one on the Today or Calendar tab."));
         int mx = 35;
@@ -818,7 +849,7 @@ public class MainActivity extends AppCompatActivity {
             Ui.add(pg, row);
         }
         col.addView(pg);
-        if (!r.periods.isEmpty()) col.addView(Ui.footer(this, "Tap a period to delete it."));
+        if (!r.periods.isEmpty()) col.addView(Ui.footer(this, "Added a wrong period? Tap it to delete it. To fix one day, open it on the Calendar and tap \"Period day · tap to remove\"."));
 
         // ----- her habits
         col.addView(Ui.header(this, w("Her habits")));
